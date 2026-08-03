@@ -1,8 +1,8 @@
 use clap::Parser;
 use console::style;
 use odict_cli::{
-    alias, compile, download, dump, index, info, lexicon, lookup, merge, new, search, serve, split,
-    tokenize, CLIContext, Commands, CLI,
+    alias, compile, download, dump, graph, index, info, lexicon, lookup, merge, new, search, serve,
+    split, tokenize, CLIContext, Commands, CLI,
 };
 
 #[tokio::main]
@@ -15,6 +15,7 @@ async fn main() {
         Commands::Compile(ref args) => compile(args),
         Commands::Download(ref args) => download(&mut ctx, args).await,
         Commands::Dump(ref args) => dump(&mut ctx, args).await,
+        Commands::Graph(ref args) => graph(&mut ctx, args).await,
         Commands::Index(ref args) => index(&mut ctx, args).await,
         Commands::Lexicon(ref args) => lexicon(&mut ctx, args).await,
         Commands::Lookup(ref args) => lookup(&mut ctx, args).await,

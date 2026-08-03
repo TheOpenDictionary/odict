@@ -12,6 +12,7 @@ pub struct OpenDictionary {
     pub(crate) version: SemanticVersion,
     pub(crate) path: Option<PathBuf>,
     pub(crate) bytes: Vec<u8>,
+    pub(crate) serialized_bytes: Option<Vec<u8>>,
 }
 
 impl OpenDictionary {

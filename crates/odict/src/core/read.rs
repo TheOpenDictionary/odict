@@ -269,11 +269,23 @@ impl OpenDictionary {
         let version = read_version(&mut reader)?;
         let content = read_content(&mut reader)?;
 
+        #[cfg(feature = "experimental-term-graph")]
+        let (bytes, serialized_bytes) =
+            if let Some(dictionary) = crate::experimental::term_graph::deserialize(&content)? {
+                (dictionary.serialize()?, Some(content))
+            } else {
+                (content, None)
+            };
+
+        #[cfg(not(feature = "experimental-term-graph"))]
+        let (bytes, serialized_bytes) = (content, None);
+
         Ok(Self {
             signature: signature.clone(),
             version: version.clone(),
             path: None,
-            bytes: content,
+            bytes,
+            serialized_bytes,
         })
     }
 

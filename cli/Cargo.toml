@@ -1,17 +1,17 @@
 [package]
-authors = ["Tyler Nickerson"]
+authors     = ["Tyler Nickerson"]
 description = "Lightning-fast dictionary file format and toolchain"
-edition = "2021"
-homepage = "https://odict.org"
-name = "odict-cli"
-repository = "https://github.com/TheOpenDictionary/odict"
-version = "3.3.0"
+edition     = "2021"
+homepage    = "https://odict.org"
+name        = "odict-cli"
+repository  = "https://github.com/TheOpenDictionary/odict"
+version     = "3.3.0"
 
-[package.metadata.wix]
-eula = false
-license = false
-path-guid = "679C0F53-2DA0-4E10-92B8-5B447190BA3D"
-upgrade-guid = "1D09FCDB-8615-4B4C-A350-5CD4DAF45B57"
+  [package.metadata.wix]
+  eula         = false
+  license      = false
+  path-guid    = "679C0F53-2DA0-4E10-92B8-5B447190BA3D"
+  upgrade-guid = "1D09FCDB-8615-4B4C-A350-5CD4DAF45B57"
 
 [[bin]]
 name = "odict"
@@ -34,6 +34,7 @@ odict = { path = "../crates/odict", features = [
   "http",
   "alias",
   "html",
+  "experimental-term-graph",
   "tokenize",
 ] }
 pulldown-cmark = "0.13.4"

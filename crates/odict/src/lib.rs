@@ -27,6 +27,9 @@ mod intern;
 mod load;
 mod odict;
 
+#[cfg(feature = "experimental-term-graph")]
+pub mod experimental;
+
 pub mod format;
 pub mod fs;
 pub mod schema;
