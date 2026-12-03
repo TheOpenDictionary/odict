@@ -27,7 +27,8 @@ mod merge_tests {
                     senses: senseset![Sense {
                         tags: vec![],
                         translations: vec![],
-                        forms: vec![],
+                        lexical: vec![],
+                        usage: None,
                         morphology: Some(Morphology {
                             pos: Some(Upos::Noun),
                             ..Default::default()
@@ -62,7 +63,7 @@ mod merge_tests {
                           Sense {
                               tags: vec![],
                               morphology: Some(Morphology { pos: Some(Upos::Noun), ..Default::default() }),
-                              forms: vec![],
+                              lexical: vec![], usage: None,
                               translations: vec![],
                               lemma: None,
                               definitions: vec![

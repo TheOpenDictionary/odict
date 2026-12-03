@@ -1,6 +1,6 @@
 use std::fmt::{Debug, Display};
 
-use super::FormKind;
+use super::LexicalKind;
 
 pub trait EnumIdentifier {
     fn id(&self) -> String;
@@ -28,4 +28,4 @@ macro_rules! impl_enum_identifier {
     };
 }
 
-impl_enum_identifier!(FormKind);
+impl_enum_identifier!(LexicalKind);

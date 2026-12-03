@@ -31,7 +31,7 @@ mod resolve_tests {
                     senses: senseset![ Sense {
                         morphology: Some(Morphology { pos: Some(Upos::Noun), ..Default::default() }),
                         lemma: None,
-                        forms: vec![],
+                        lexical: vec![], usage: None,
                         translations: vec![],
                         definitions: vec![
                         DefinitionType::Definition(

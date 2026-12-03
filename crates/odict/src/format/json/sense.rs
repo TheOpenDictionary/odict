@@ -3,9 +3,9 @@ use std::hash::Hash;
 use serde::Serialize;
 use structural_convert::StructuralConvert;
 
-use crate::schema::{DefinitionType, Morphology, Sense};
+use crate::schema::{DefinitionType, Morphology, Sense, Usage, UsageChild};
 
-use super::{DefinitionJSON, EntryRefJSON, FormJSON, GroupJSON, TranslationJSON};
+use super::{DefinitionJSON, EntryRefJSON, GroupJSON, LexicalRelationJSON, TranslationJSON};
 
 #[derive(Serialize, PartialEq, Eq, StructuralConvert)]
 #[convert(from(DefinitionType))]
@@ -72,10 +72,60 @@ impl From<&Morphology> for MorphologyJSON {
     }
 }
 
+/// A single usage label (ADR-0003) flattened for JSON.
+#[derive(Serialize, PartialEq, Eq)]
+pub struct UsageItemJSON {
+    pub category: String,
+    pub value: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bcp47: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value_datcat: Option<String>,
+}
+
+/// Flatten a `Usage` container into a list of `(category, value, …)` items.
+pub fn usage_items(usage: &Usage) -> Vec<UsageItemJSON> {
+    usage
+        .children
+        .iter()
+        .map(|c| {
+            let category = c.category().to_string();
+            match c {
+                UsageChild::Geographic(g) => UsageItemJSON {
+                    category,
+                    value: g.display.clone(),
+                    bcp47: Some(g.bcp47.as_str().to_string()),
+                    value_datcat: None,
+                },
+                UsageChild::Usg(g) => UsageItemJSON {
+                    category,
+                    value: g.value.clone(),
+                    bcp47: None,
+                    value_datcat: g.value_datcat.clone(),
+                },
+                UsageChild::SocioCultural(v)
+                | UsageChild::Domain(v)
+                | UsageChild::Temporal(v)
+                | UsageChild::Frequency(v)
+                | UsageChild::Attitude(v)
+                | UsageChild::Normativity(v) => UsageItemJSON {
+                    category,
+                    value: v.value.clone(),
+                    bcp47: None,
+                    value_datcat: v.value_datcat.clone(),
+                },
+            }
+        })
+        .collect()
+}
+
 #[derive(Serialize, PartialEq, Eq)]
 pub struct SenseJSON {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub morphology: Option<MorphologyJSON>,
+
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub usage: Vec<UsageItemJSON>,
 
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lemma: Option<EntryRefJSON>,
@@ -90,18 +140,19 @@ pub struct SenseJSON {
     pub translations: Vec<TranslationJSON>,
 
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub forms: Vec<FormJSON>,
+    pub lexical: Vec<LexicalRelationJSON>,
 }
 
 impl From<Sense> for SenseJSON {
     fn from(sense: Sense) -> Self {
         Self {
             morphology: sense.morphology.as_ref().map(MorphologyJSON::from),
+            usage: sense.usage.as_ref().map(usage_items).unwrap_or_default(),
             lemma: sense.lemma.map(Into::into),
             definitions: sense.definitions.into_iter().map(Into::into).collect(),
             tags: sense.tags,
             translations: sense.translations.into_iter().map(Into::into).collect(),
-            forms: sense.forms.into_iter().map(Into::into).collect(),
+            lexical: sense.lexical.into_iter().map(Into::into).collect(),
         }
     }
 }

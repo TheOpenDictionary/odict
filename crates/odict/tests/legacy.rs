@@ -4,7 +4,7 @@
 use std::str::FromStr;
 
 use odict::format::xml::ToXML;
-use odict::schema::{Dictionary, Sense, Upos, LEGACY_POS_SCHEME};
+use odict::schema::{Dictionary, LexicalKind, Sense, Upos, LEGACY_POS_SCHEME};
 
 fn first_sense(xml: &str) -> Sense {
     let dict = Dictionary::from_str(xml).expect("parses");
@@ -29,9 +29,7 @@ fn sense_pos_attribute_reads_as_morphology() {
 
 #[test]
 fn unmapped_legacy_pos_is_kept_as_xpos() {
-    let sense = first_sense(&wrap(
-        r#"<sense pos="adj_pn"><definition value="d"/></sense>"#,
-    ));
+    let sense = first_sense(&wrap(r#"<sense pos="adj_pn"><definition value="d"/></sense>"#));
     let m = sense.morphology.expect("morphology");
     assert_eq!(m.pos, Some(Upos::X));
     let xpos = m.xpos();
@@ -49,10 +47,40 @@ fn explicit_morphology_wins_over_legacy_pos() {
 }
 
 #[test]
-fn legacy_pos_is_never_emitted() {
-    let dict =
-        Dictionary::from_str(&wrap(r#"<sense pos="v"><definition value="d"/></sense>"#)).unwrap();
+fn form_reads_as_lexical() {
+    let legacy = first_sense(&wrap(
+        r#"<sense><definition value="d"/><form kind="conjugation" term="ran"><tag>past</tag></form></sense>"#,
+    ));
+    let modern = first_sense(&wrap(
+        r#"<sense><definition value="d"/><lexical kind="inflection" term="ran"><tag>past</tag></lexical></sense>"#,
+    ));
+    assert_eq!(legacy, modern);
+}
+
+#[test]
+fn morphological_form_kinds_become_features() {
+    let sense = first_sense(&wrap(
+        r#"<sense><definition value="d"/><form kind="plural" term="mice"/><form kind="superlative" term="best"/></sense>"#,
+    ));
+    let feats: Vec<_> = sense
+        .lexical
+        .iter()
+        .map(|l| {
+            assert_eq!(l.kind, Some(LexicalKind::Inflection));
+            l.morphology.as_ref().expect("feature").to_conllu_feats()
+        })
+        .collect();
+    assert_eq!(feats, ["Number=Plur", "Degree=Sup"]);
+}
+
+#[test]
+fn legacy_spellings_are_never_emitted() {
+    let dict = Dictionary::from_str(&wrap(
+        r#"<sense pos="v"><definition value="d"/><form term="x"/></sense>"#,
+    ))
+    .unwrap();
     let xml = dict.to_xml(false).unwrap();
     assert!(xml.contains("<morphology"), "{xml}");
-    assert!(!xml.contains(r#"sense pos="#), "{xml}");
+    assert!(xml.contains("<lexical"), "{xml}");
+    assert!(!xml.contains("<form") && !xml.contains(r#"sense pos="#), "{xml}");
 }

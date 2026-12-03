@@ -8,16 +8,70 @@
 //! - `<sense pos="…">` (pre ADR-0002) → `<sense><morphology pos="…">`. Tokens
 //!   that don't map to a UPOS are kept verbatim as an `<xpos>` in odict's
 //!   legacy-enum scheme (must-not-drop).
+//! - `<form kind="…" term="…">` (pre ADR-0003) → `<lexical …>`. The old
+//!   `FormKind` values that were really morphology become `inflection` plus the
+//!   UD feature they named (`plural` → `Number=Plur`, …, per ADR-0002).
 
+use serde::de::IntoDeserializer;
 use serde::Deserialize;
 
 use super::{
-    DefinitionType, EntryRef, Form, MorphChild, Morphology, Sense, Translation, Upos, Xpos,
+    DefinitionType, EntryRef, FeatValue, LexicalKind, LexicalRelation, MorphChild, Morphology,
+    Sense, Translation, Upos, Usage, Xpos,
 };
 
 /// The `xpos` scheme for values of the removed 117-variant `PartOfSpeech` enum
 /// (ADR-0002, "the migrated legacy enum at `…/legacy/v2`").
 pub const LEGACY_POS_SCHEME: &str = "https://odict.org/schemes/morphology/legacy/v2";
+
+/// The pre-ADR-0003 `<form>` element.
+#[derive(Deserialize)]
+pub(crate) struct LegacyForm {
+    #[serde(rename = "@kind", default)]
+    kind: Option<String>,
+    #[serde(rename = "@term")]
+    term: EntryRef,
+    #[serde(rename = "tag", default)]
+    tags: Vec<String>,
+}
+
+impl From<LegacyForm> for LexicalRelation {
+    fn from(form: LegacyForm) -> Self {
+        let feature = |child: fn(FeatValue) -> MorphChild, value: &str| Morphology {
+            pos: None,
+            children: vec![child(FeatValue {
+                layer: None,
+                value: value.to_string(),
+            })],
+        };
+
+        let (kind, morphology) = match form.kind.as_deref().map(str::to_ascii_lowercase) {
+            None => (None, None),
+            Some(k) => match k.as_str() {
+                "conjugation" | "inflection" => (Some(LexicalKind::Inflection), None),
+                "plural" => (Some(LexicalKind::Inflection), Some(feature(MorphChild::Number, "Plur"))),
+                "singular" => (Some(LexicalKind::Inflection), Some(feature(MorphChild::Number, "Sing"))),
+                "comparative" => (Some(LexicalKind::Inflection), Some(feature(MorphChild::Degree, "Cmp"))),
+                "superlative" => (Some(LexicalKind::Inflection), Some(feature(MorphChild::Degree, "Sup"))),
+                other => {
+                    let de: serde::de::value::StrDeserializer<serde::de::value::Error> =
+                        other.into_deserializer();
+                    (LexicalKind::deserialize(de).ok(), None)
+                }
+            },
+        };
+
+        LexicalRelation {
+            kind,
+            qualifier: None,
+            term: form.term,
+            morphology,
+            usage: None,
+            note: None,
+            tags: form.tags,
+        }
+    }
+}
 
 /// Maps a legacy `<sense pos>` token onto a `<morphology>`.
 fn legacy_pos(token: &str) -> Morphology {
@@ -42,9 +96,13 @@ fn legacy_pos(token: &str) -> Morphology {
 pub(crate) struct SenseInput {
     #[serde(rename = "@pos", default)]
     pos: Option<String>,
+    #[serde(rename = "form", default)]
+    forms: Vec<LegacyForm>,
 
     #[serde(default, rename = "morphology")]
     morphology: Option<Morphology>,
+    #[serde(default, rename = "usage")]
+    usage: Option<Usage>,
     #[serde(rename = "@lemma", default)]
     lemma: Option<EntryRef>,
     #[serde(default, rename = "$value")]
@@ -53,20 +111,22 @@ pub(crate) struct SenseInput {
     tags: Vec<String>,
     #[serde(default, rename = "translation")]
     translations: Vec<Translation>,
-    #[serde(default, rename = "form")]
-    forms: Vec<Form>,
+    #[serde(default, rename = "lexical")]
+    lexical: Vec<LexicalRelation>,
 }
 
 impl From<SenseInput> for Sense {
     fn from(input: SenseInput) -> Self {
         let SenseInput {
             pos,
+            forms,
             morphology,
+            usage,
             lemma,
             definitions,
             tags,
             translations,
-            forms,
+            mut lexical,
         } = input;
 
         // An explicit <morphology> wins; the legacy attribute only fills a gap.
@@ -80,14 +140,16 @@ impl From<SenseInput> for Sense {
             (None, Some(p)) => Some(legacy_pos(&p)),
             (m, _) => m,
         };
+        lexical.extend(forms.into_iter().map(LexicalRelation::from));
 
         Sense {
             morphology,
+            usage,
             lemma,
             definitions,
             tags,
             translations,
-            forms,
+            lexical,
         }
     }
 }

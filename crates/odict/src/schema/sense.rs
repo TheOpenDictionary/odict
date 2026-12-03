@@ -2,10 +2,10 @@ use std::hash::Hash;
 
 use rkyv::with::{AsBox, MapNiche};
 
-use crate::schema::{Form, Translation};
+use crate::schema::{LexicalRelation, Translation};
 use crate::serializable;
 
-use super::{Definition, EntryRef, Group, Morphology, Upos};
+use super::{Definition, EntryRef, Group, Morphology, Upos, Usage};
 
 /// Creates a `SenseSet` from a list of elements.
 ///
@@ -57,6 +57,13 @@ serializable! {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub morphology: Option<Morphology>,
 
+    /// The usage axis (ADR-0003): register/domain/style labels, structured by
+    /// TEI Lex-0 + LexInfo. A sibling of `morphology`.
+    #[serde(default, rename = "usage")]
+    #[rkyv(with = MapNiche<AsBox>)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub usage: Option<Usage>,
+
     #[serde(rename = "@lemma")]
     #[rkyv(with = MapNiche<AsBox>)]
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -74,9 +81,10 @@ serializable! {
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub translations: Vec<Translation>,
 
-    #[serde(default, rename = "form")]
+    /// Typed lexical relations to other entries (ADR-0003) — formerly `<form>`.
+    #[serde(default, rename = "lexical")]
     #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub forms: Vec<Form>,
+    pub lexical: Vec<LexicalRelation>,
   }
 }
 

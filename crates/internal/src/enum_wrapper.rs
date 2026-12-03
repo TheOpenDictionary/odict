@@ -34,22 +34,22 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use odict::schema::FormKind;
+    use odict::schema::LexicalKind as FormKind;
 
     #[test]
     fn test_to_enum_wrapper_form_kind() {
-        let wrapper = FormKind::Conjugation.to_enum_wrapper();
+        let wrapper = FormKind::Inflection.to_enum_wrapper();
 
-        assert_eq!(wrapper.name, "FormKind");
-        assert_eq!(wrapper.variant, "conjugation");
-        assert_eq!(wrapper.value, "conjugation");
+        assert_eq!(wrapper.name, "LexicalKind");
+        assert_eq!(wrapper.variant, "inflection");
+        assert_eq!(wrapper.value, "inflection");
     }
 
     #[test]
     fn test_to_enum_wrapper_form_kind_custom() {
         let wrapper = FormKind::Other("Custom".to_string()).to_enum_wrapper();
 
-        assert_eq!(wrapper.name, "FormKind");
+        assert_eq!(wrapper.name, "LexicalKind");
         assert_eq!(wrapper.variant, "other");
         assert_eq!(wrapper.value, "Custom");
     }
