@@ -23,7 +23,8 @@ xml = """
 <dictionary name="My Dictionary">
   <entry term="hello">
     <ety>
-      <sense pos="intj">
+      <sense>
+        <morphology pos="intj" />
         <definition value="A greeting">
           <example value="Hello, world!" />
         </definition>

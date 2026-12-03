@@ -1,10 +1,11 @@
-use odict::schema::{Entry, EntryRef, Form, FormKind, PartOfSpeech, Sense, SenseSet};
+use odict::schema::{Entry, EntryRef, Form, FormKind, Morphology, Sense, SenseSet, Upos};
 
 #[test]
 fn test_form_tags_serialization() {
     let form = Form {
         term: EntryRef("word".to_string()),
-        kind: Some(FormKind::Plural),
+        kind: Some(FormKind::Inflection),
+        morphology: None,
         tags: vec!["possessive".to_string(), "archaic".to_string()],
     };
 
@@ -27,12 +28,12 @@ fn test_form_tags_serialization() {
 #[test]
 fn test_sense_tags_serialization() {
     let sense = Sense {
-        pos: PartOfSpeech::N,
-        lemma: None,
-        definitions: vec![],
+        morphology: Some(Morphology {
+            pos: Some(Upos::Noun),
+            ..Default::default()
+        }),
         tags: vec!["informal".to_string(), "slang".to_string()],
-        translations: vec![],
-        forms: vec![],
+        ..Default::default()
     };
 
     // Serialize to XML
@@ -56,6 +57,7 @@ fn test_empty_tags() {
     let form = Form {
         term: EntryRef("word".to_string()),
         kind: None,
+        morphology: None,
         tags: vec![],
     };
 
@@ -74,18 +76,19 @@ fn test_form_with_tags() {
     // Create a form with tags
     let form = Form {
         term: EntryRef("words".to_string()),
-        kind: Some(FormKind::Plural),
+        kind: Some(FormKind::Inflection),
+        morphology: None,
         tags: vec!["plural".to_string()],
     };
 
     // Create a sense with the form
     let sense = Sense {
-        pos: PartOfSpeech::N,
-        lemma: None,
-        definitions: vec![],
-        tags: vec![],
-        translations: vec![],
+        morphology: Some(Morphology {
+            pos: Some(Upos::Noun),
+            ..Default::default()
+        }),
         forms: vec![form],
+        ..Default::default()
     };
 
     // Create an etymology with the sense
@@ -120,25 +123,9 @@ fn test_form_with_tags() {
     let deserialized: Entry = quick_xml::de::from_str(&xml).unwrap();
 
     // Check that form tags were correctly deserialized
-    assert_eq!(
-        deserialized.etymologies[0]
-            .senses
-            .get(&PartOfSpeech::N)
-            .unwrap()
-            .forms[0]
-            .tags
-            .len(),
-        1
-    );
-    assert_eq!(
-        deserialized.etymologies[0]
-            .senses
-            .get(&PartOfSpeech::N)
-            .unwrap()
-            .forms[0]
-            .tags[0],
-        "plural"
-    );
+    let sense = deserialized.etymologies[0].senses.iter().next().unwrap();
+    assert_eq!(sense.forms[0].tags.len(), 1);
+    assert_eq!(sense.forms[0].tags[0], "plural");
 }
 
 #[test]
@@ -146,24 +133,26 @@ fn test_forms_in_sense() {
     // Create forms with tags
     let form1 = Form {
         term: EntryRef("words".to_string()),
-        kind: Some(FormKind::Plural),
+        kind: Some(FormKind::Inflection),
+        morphology: None,
         tags: vec!["plural".to_string()],
     };
 
     let form2 = Form {
         term: EntryRef("worded".to_string()),
-        kind: Some(FormKind::Comparative),
+        kind: Some(FormKind::Conjugation),
+        morphology: None,
         tags: vec!["past".to_string()],
     };
 
     // Create a sense with forms
     let sense = Sense {
-        pos: PartOfSpeech::N,
-        lemma: None,
-        definitions: vec![],
-        tags: vec![],
-        translations: vec![],
+        morphology: Some(Morphology {
+            pos: Some(Upos::Noun),
+            ..Default::default()
+        }),
         forms: vec![form1, form2],
+        ..Default::default()
     };
 
     // Serialize to XML

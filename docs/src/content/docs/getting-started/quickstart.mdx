@@ -34,7 +34,8 @@ This guide walks you through creating a simple dictionary, compiling it, and que
    <dictionary name="Animal Dictionary">
      <entry term="cat">
        <ety description="From Latin cattus">
-         <sense pos="n">
+         <sense>
+           <morphology pos="noun" />
            <definition value="A small domesticated carnivorous mammal with soft fur">
              <example value="The cat sat on the mat." />
              <example value="She adopted two cats from the shelter." />
@@ -48,12 +49,14 @@ This guide walks you through creating a simple dictionary, compiling it, and que
 
      <entry term="dog">
        <ety description="From Old English docga">
-         <sense pos="n">
+         <sense>
+           <morphology pos="noun" />
            <definition value="A domesticated carnivorous mammal kept as a pet or for work">
              <example value="The dog fetched the ball." />
            </definition>
          </sense>
-         <sense pos="v">
+         <sense>
+           <morphology pos="verb" />
            <definition value="To follow someone closely and persistently">
              <example value="Reporters dogged the politician." />
            </definition>
@@ -69,7 +72,7 @@ This guide walks you through creating a simple dictionary, compiling it, and que
    - `<dictionary>` is the top-level element. It can include a human-readable `name`.
    - `<entry>` defines one headword. The `term` attribute is the lookup key.
    - `<ety>` groups senses by etymology or origin. A word can have more than one.
-   - `<sense>` groups definitions by part of speech. Here, `n` means noun and `v` means verb.
+   - `<sense>` groups definitions by part of speech, which its `<morphology>` child names using Universal Dependencies part-of-speech tags (`noun`, `verb`).
    - `<definition>` stores one meaning for the sense.
    - `<example>` shows the definition in context.
    - `see` creates a cross-reference. When you look up "kitty", ODict can follow it to "cat".

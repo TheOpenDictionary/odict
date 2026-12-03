@@ -5,14 +5,14 @@ mod form_tests {
 
     #[test]
     fn test_form_kind_serialization() {
-        let kind = FormKind::Comparative;
+        let kind = FormKind::Inflection;
         let serialized = serde_json::to_string(&kind).unwrap();
 
-        assert_eq!(serialized, "\"comparative\"");
+        assert_eq!(serialized, "\"inflection\"");
 
-        let deserialized: FormKind = serde_json::from_str("\"comparative\"").unwrap();
+        let deserialized: FormKind = serde_json::from_str("\"inflection\"").unwrap();
 
-        assert!(matches!(deserialized, FormKind::Comparative));
+        assert!(matches!(deserialized, FormKind::Inflection));
 
         let _expected = FormKind::Other("third-person".into());
 
@@ -23,11 +23,13 @@ mod form_tests {
 
     #[test]
     fn test_parse_entry_with_form() {
+        // `kind` now carries only the relationship axis (ADR-0002); morphological
+        // distinctions like degree live in `<morphology>` features.
         let xml = r#"
         <entry term="most">
           <ety>
             <sense>
-              <form kind="comparative" term="most" />
+              <form kind="inflection" term="most" />
             </sense>
           </ety>
         </entry>
@@ -39,28 +41,13 @@ mod form_tests {
 
         assert_eq!(entry.etymologies.len(), 1);
 
-        assert!(entry.etymologies[0]
-            .senses
-            .get(&odict::schema::PartOfSpeech::Un)
-            .is_some());
+        let sense = entry.etymologies[0].senses.iter().next().unwrap();
 
-        assert_eq!(
-            entry.etymologies[0]
-                .senses
-                .get(&odict::schema::PartOfSpeech::Un)
-                .unwrap()
-                .forms
-                .len(),
-            1
-        );
+        assert_eq!(sense.forms.len(), 1);
 
-        let form = &entry.etymologies[0]
-            .senses
-            .get(&odict::schema::PartOfSpeech::Un)
-            .unwrap()
-            .forms[0];
+        let form = &sense.forms[0];
 
-        assert!(matches!(form.kind, Some(FormKind::Comparative)));
+        assert!(matches!(form.kind, Some(FormKind::Inflection)));
         assert_eq!(form.term, "most".into());
     }
 
@@ -82,9 +69,7 @@ mod form_tests {
         assert_eq!(entry.etymologies.len(), 1);
         assert_eq!(entry.etymologies[0].senses.len(), 1);
 
-        let sense = entry.etymologies[0]
-            .senses
-            .get(&odict::schema::PartOfSpeech::Un);
+        let sense = entry.etymologies[0].senses.iter().next();
 
         assert!(sense.is_some());
         assert_eq!(sense.unwrap().forms.len(), 2);

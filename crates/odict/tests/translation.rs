@@ -50,12 +50,12 @@ fn test_translation_in_entry() {
 
     // Create a sense with translations
     let sense = odict::schema::Sense {
-        pos: odict::schema::PartOfSpeech::N,
-        lemma: None,
-        definitions: vec![],
-        tags: vec![],
+        morphology: Some(odict::schema::Morphology {
+            pos: Some(odict::schema::Upos::Noun),
+            ..Default::default()
+        }),
         translations: translations.clone(),
-        forms: vec![],
+        ..Default::default()
     };
 
     // Create an etymology with the sense
@@ -82,7 +82,8 @@ fn test_translation_in_entry() {
     // Test that translations are correctly stored
     let stored_translations = &entry.etymologies[0]
         .senses
-        .get(&odict::schema::PartOfSpeech::N)
+        .iter()
+        .next()
         .unwrap()
         .translations;
     assert_eq!(stored_translations.len(), 2);
