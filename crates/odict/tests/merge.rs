@@ -27,6 +27,7 @@ mod merge_tests {
                         tags: vec![],
                         translations: vec![],
                         forms: vec![],
+                        valency: vec![],
                         morphology: Some(Morphology {
                             pos: Some(Upos::Noun),
                             ..Default::default()
@@ -61,6 +62,7 @@ mod merge_tests {
                               tags: vec![],
                               morphology: Some(Morphology { pos: Some(Upos::Noun), ..Default::default() }),
                               forms: vec![],
+                              valency: vec![],
                               translations: vec![],
                               lemma: None,
                               definitions: vec![

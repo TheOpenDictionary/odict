@@ -2,7 +2,7 @@ use std::hash::Hash;
 
 use rkyv::with::{AsBox, MapNiche};
 
-use crate::schema::{Form, Translation};
+use crate::schema::{Form, Translation, Valency};
 use crate::serializable;
 
 use super::{Definition, EntryRef, Group, Morphology, Upos};
@@ -77,6 +77,11 @@ serializable! {
     #[serde(default, rename = "form")]
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub forms: Vec<Form>,
+
+    /// Syntactic valency (ADR-0007): the argument patterns a predicate governs.
+    #[serde(default, rename = "valency")]
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub valency: Vec<Valency>,
   }
 }
 

@@ -31,6 +31,7 @@ mod resolve_tests {
                         morphology: Some(Morphology { pos: Some(Upos::Noun), ..Default::default() }),
                         lemma: None,
                         forms: vec![],
+                        valency: vec![],
                         translations: vec![],
                         definitions: vec![
                         DefinitionType::Definition(

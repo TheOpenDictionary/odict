@@ -11,9 +11,7 @@
 
 use serde::Deserialize;
 
-use super::{
-    DefinitionType, EntryRef, Form, MorphChild, Morphology, Sense, Translation, Upos, Xpos,
-};
+use super::{DefinitionType, EntryRef, Form, MorphChild, Morphology, Sense, Translation, Upos, Valency, Xpos};
 
 /// The `xpos` scheme for values of the removed 117-variant `PartOfSpeech` enum
 /// (ADR-0002, "the migrated legacy enum at `…/legacy/v2`").
@@ -55,6 +53,8 @@ pub(crate) struct SenseInput {
     translations: Vec<Translation>,
     #[serde(default, rename = "form")]
     forms: Vec<Form>,
+    #[serde(default, rename = "valency")]
+    valency: Vec<Valency>,
 }
 
 impl From<SenseInput> for Sense {
@@ -67,6 +67,7 @@ impl From<SenseInput> for Sense {
             tags,
             translations,
             forms,
+            valency,
         } = input;
 
         // An explicit <morphology> wins; the legacy attribute only fills a gap.
@@ -88,6 +89,7 @@ impl From<SenseInput> for Sense {
             tags,
             translations,
             forms,
+            valency,
         }
     }
 }
