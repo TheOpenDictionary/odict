@@ -1,5 +1,5 @@
 ---
-source: lib/tests/dump.rs
+source: crates/lib/tests/dump.rs
 expression: dumped
 ---
 {
@@ -14,7 +14,9 @@ expression: dumped
           "description": "Latin root",
           "senses": [
             {
-              "pos": "v",
+              "morphology": {
+                "pos": "verb"
+              },
               "definitions": [
                 {
                   "type": "group",
@@ -51,7 +53,9 @@ expression: dumped
               ]
             },
             {
-              "pos": "n",
+              "morphology": {
+                "pos": "noun"
+              },
               "definitions": [
                 {
                   "type": "definition",
@@ -98,7 +102,6 @@ expression: dumped
           "description": "Latin root",
           "senses": [
             {
-              "pos": "un",
               "definitions": [
                 {
                   "type": "group",
@@ -122,7 +125,6 @@ expression: dumped
           "description": "Latin root",
           "senses": [
             {
-              "pos": "un",
               "definitions": [
                 {
                   "type": "definition",
@@ -145,7 +147,9 @@ expression: dumped
           "description": "Latin root",
           "senses": [
             {
-              "pos": "n",
+              "morphology": {
+                "pos": "noun"
+              },
               "definitions": [
                 {
                   "type": "definition",

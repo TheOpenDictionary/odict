@@ -70,7 +70,7 @@ pub fn insert_etymology(
 
     let mut senses = etymology.senses.iter().collect::<Vec<&Sense>>();
 
-    senses.sort_by(|a, b| a.pos.cmp(&b.pos));
+    senses.sort_by_key(|sense| sense.upos());
 
     for sense in senses {
         insert_sense(builder, id.as_str(), sense)?;

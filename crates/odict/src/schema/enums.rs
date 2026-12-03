@@ -2,7 +2,7 @@ use std::fmt::{Debug, Display};
 
 use crate::schema::PronunciationKind;
 
-use super::{FormKind, PartOfSpeech};
+use super::FormKind;
 
 pub trait EnumIdentifier {
     fn id(&self) -> String;
@@ -30,6 +30,5 @@ macro_rules! impl_enum_identifier {
     };
 }
 
-impl_enum_identifier!(PartOfSpeech);
 impl_enum_identifier!(FormKind);
 impl_enum_identifier!(PronunciationKind);

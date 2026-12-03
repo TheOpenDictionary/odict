@@ -1,5 +1,5 @@
 ---
-source: lib/tests/sql.rs
+source: crates/lib/tests/sql.rs
 expression: "re.replace_all(result.unwrap().as_str(), \"\")"
 ---
 CREATE TABLE IF NOT EXISTS "dictionaries" ( "id" uuid NOT NULL PRIMARY KEY, "name" varchar );
@@ -22,11 +22,11 @@ INSERT INTO "examples" ("id", "value", "index", "definition_id", "note_id") VALU
 INSERT INTO "examples" ("id", "value", "index", "definition_id", "note_id") VALUES ('', 'There goes a cat!', 0, '', NULL);
 INSERT INTO "entries" ("id", "term", "dictionary_id") VALUES ('', 'dog', '');
 INSERT INTO "etymologies" ("id", "description", "entry_id") VALUES ('', 'Latin root', '');
-INSERT INTO "senses" ("id", "pos", "etymology_id") VALUES ('', 'unknown', '');
+INSERT INTO "senses" ("id", "pos", "etymology_id") VALUES ('', '', '');
 INSERT INTO "definitions" ("id", "value", "index", "sense_id", "group_id") VALUES ('', 'a dog', 0, '', NULL);
 INSERT INTO "entries" ("id", "term", "dictionary_id") VALUES ('', 'poo', '');
 INSERT INTO "etymologies" ("id", "description", "entry_id") VALUES ('', 'Latin root', '');
-INSERT INTO "senses" ("id", "pos", "etymology_id") VALUES ('', 'unknown', '');
+INSERT INTO "senses" ("id", "pos", "etymology_id") VALUES ('', '', '');
 INSERT INTO "groups" ("id", "description", "index", "sense_id") VALUES ('', 'A number of verb senses', 0, '');
 INSERT INTO "entries" ("id", "term", "dictionary_id") VALUES ('', 'ran', '');
 INSERT INTO "entries" ("id", "term", "dictionary_id") VALUES ('', 'run', '');
