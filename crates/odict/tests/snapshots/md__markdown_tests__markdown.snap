@@ -1,12 +1,12 @@
 ---
-source: lib/tests/md.rs
+source: crates/lib/tests/md.rs
 expression: markdown
-snapshot_kind: text
 ---
+
 # dog
 
 Latin root
 
-_unknown_
+__
 
   1. a dog

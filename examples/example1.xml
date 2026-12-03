@@ -3,7 +3,7 @@
   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../odict.xsd">
   <entry rank="100" term="run">
     <ety description="Latin root">
-      <sense pos="v">
+      <sense><morphology pos="v"/>
         <group description="A number of verb senses">
           <definition value="(vertebrates) To move swiftly (figuratively)">
             <example value="The dog runs after the cat." />
@@ -16,7 +16,7 @@
           <definition value="(transitive) To execute or carry out a plan, procedure or program." />
         </group>
       </sense>
-      <sense pos="n">
+      <sense><morphology pos="n"/>
         <definition value="(vertebrates) To move swiftly">
           <example value="The dog runs after the cat." />
           <example value="The horse ran away." />
@@ -48,7 +48,7 @@
   <entry term="ran" see="run" />
   <entry term="cat">
     <ety description="Latin root">
-      <sense pos="n">
+      <sense><morphology pos="n"/>
         <definition value="a cat">
           <example value="There goes a cat!" />
           <note value="Some definition note">

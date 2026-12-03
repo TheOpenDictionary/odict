@@ -23,7 +23,8 @@ xml = """
 <dictionary name="My Dictionary">
   <entry term="hello">
     <ety>
-      <sense pos="intj">
+      <sense>
+        <morphology pos="intj" />
         <definition value="A greeting">
           <example value="Hello, world!" />
         </definition>
@@ -291,11 +292,11 @@ for token in tokens:
 
 ### `Pronunciation`
 
-| Property | Type                  | Description                                 |
-| -------- | --------------------- | ------------------------------------------- |
-| `kind`   | `EnumWrapper \| None` | The pronunciation system (e.g. IPA, Pinyin) |
-| `value`  | `str`                 | The pronunciation notation                  |
-| `media`  | `list[MediaURL]`      | Audio URLs                                  |
+| Property | Type             | Description                                                        |
+| -------- | ---------------- | ------------------------------------------------------------------ |
+| `bcp47`  | `str`            | BCP 47 tag naming language and notation (e.g. `"cmn-Latn-pinyin"`) |
+| `value`  | `str`            | The pronunciation notation                                         |
+| `media`  | `list[MediaURL]` | Audio URLs                                                         |
 
 ### `MediaURL`
 
