@@ -64,6 +64,7 @@ fn test_translation_in_entry() {
     senses.insert(sense);
 
     let etymology = odict::schema::Etymology {
+        stratum: None, etymons: vec![], descendants: vec![],
         id: None,
         pronunciations: vec![],
         description: None,

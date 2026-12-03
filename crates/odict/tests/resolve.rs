@@ -25,6 +25,7 @@ mod resolve_tests {
                 see_also: None,
                 etymologies: vec![
                   Etymology {
+        stratum: None, etymons: vec![], descendants: vec![],
                     id: None,
                     description: None,
                     pronunciations: vec![],

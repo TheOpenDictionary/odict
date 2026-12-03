@@ -21,6 +21,7 @@ mod merge_tests {
                 term: "dog".to_string(),
                 see_also: None,
                 etymologies: vec![Etymology {
+        stratum: None, etymons: vec![], descendants: vec![],
                     id: None,
                     description: None,
                     pronunciations: vec![],
@@ -52,6 +53,7 @@ mod merge_tests {
                   see_also: None,
                   term: "cat".to_string(),
                   etymologies: vec![Etymology {
+        stratum: None, etymons: vec![], descendants: vec![],
                     id: None,
                     pronunciations: vec![],
                     description: None,
@@ -87,6 +89,7 @@ mod merge_tests {
                 Entry {
                     term: "dog".to_string(),
                     etymologies: vec![Etymology {
+        stratum: None, etymons: vec![], descendants: vec![],
                         senses: senseset![Sense {
                             pos: PartOfSpeech::N,
                             definitions: vec![DefinitionType::Definition(Definition {
@@ -104,6 +107,7 @@ mod merge_tests {
                 Entry {
                     term: "cat".to_string(),
                     etymologies: vec![Etymology {
+        stratum: None, etymons: vec![], descendants: vec![],
                         senses: senseset![Sense {
                             pos: PartOfSpeech::N,
                             definitions: vec![DefinitionType::Definition(Definition {
