@@ -14,6 +14,7 @@ mod merge_tests {
         let dict1 = Dictionary {
             id: ID::new(),
             name: None,
+            edition: None,
             entries: entryset![Entry {
                 rank: None,
                 media: vec![],
@@ -43,6 +44,7 @@ mod merge_tests {
         let dict2 = Dictionary {
             id: ID::new(),
             name: None,
+            edition: None,
             entries: entryset! {
               Entry {
                   rank: None,
@@ -80,6 +82,7 @@ mod merge_tests {
         let expected = Dictionary {
             id: ID::new(),
             name: None,
+            edition: None,
             entries: entryset![
                 Entry {
                     term: "dog".to_string(),

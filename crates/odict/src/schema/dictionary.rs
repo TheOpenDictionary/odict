@@ -5,7 +5,7 @@ use std::str::FromStr;
 
 use crate::{error::Error, intern::serialize_interned, serializable};
 
-use super::{entry::Entry, id::ID};
+use super::{entry::Entry, id::ID, Edition};
 
 pub type EntrySet = IndexSet<Entry>;
 
@@ -15,6 +15,14 @@ serializable! {
   pub struct Dictionary {
       #[serde(default, rename = "@id")]
       pub id: ID,
+
+      /// The edition this document was canonicalized against (ADR-0000): an
+      /// opaque ISO 8601 `YYYY-MM` pinning the standards stack. Omitted ⇒
+      /// earliest (resolved via [`Dictionary::resolve_edition`]); the compiler
+      /// stamps the resolved edition into the archive.
+      #[serde(default, rename = "@edition")]
+      #[serde(skip_serializing_if = "Option::is_none")]
+      pub edition: Option<Edition>,
 
       #[serde(rename = "@name")]
       #[rkyv(with = rkyv::with::Map<crate::intern::Intern>)]
@@ -38,6 +46,12 @@ impl Dictionary {
     pub(crate) fn serialize(&self) -> crate::Result<Vec<u8>> {
         let bytes = serialize_interned::<_, rkyv::rancor::Error>(self)?;
         Ok(bytes.to_vec())
+    }
+
+    /// Resolve the effective edition (ADR-0000): the declared `@edition`, or the
+    /// earliest edition when omitted. Errors if a declared edition is unknown.
+    pub fn resolve_edition(&self) -> Result<Edition, super::EditionError> {
+        Edition::resolve(self.edition.clone())
     }
 }
 

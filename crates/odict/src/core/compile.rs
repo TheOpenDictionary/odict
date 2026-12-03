@@ -237,11 +237,24 @@ impl Dictionary {
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     pub fn build(&self) -> crate::Result<OpenDictionary> {
+        // ADR-0000: the compiler stamps the *resolved* edition into the archive,
+        // so provenance is always concrete — an omitted `@edition` becomes the
+        // earliest edition, and a declared-but-unknown edition is non-conformant
+        // and errors here rather than silently passing through.
+        let resolved = self.resolve_edition()?;
+        let bytes = if self.edition.as_ref() == Some(&resolved) {
+            self.serialize()?
+        } else {
+            let mut stamped = self.clone();
+            stamped.edition = Some(resolved);
+            stamped.serialize()?
+        };
+
         let dict = OpenDictionary {
             signature: String::from_utf8_lossy(SIGNATURE).to_string(),
             version: VERSION.clone(),
             path: None,
-            bytes: self.serialize()?,
+            bytes,
         };
         Ok(dict)
     }

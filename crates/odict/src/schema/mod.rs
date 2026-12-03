@@ -1,5 +1,6 @@
 mod definition;
 mod dictionary;
+mod edition;
 mod entry;
 mod entry_ref;
 mod enums;
@@ -21,6 +22,7 @@ mod translation;
 
 pub use self::definition::*;
 pub use self::dictionary::*;
+pub use self::edition::*;
 pub use self::entry::*;
 pub use self::entry_ref::*;
 pub use self::enums::*;
