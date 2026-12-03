@@ -1,3 +1,5 @@
+mod attestation;
+mod date;
 mod definition;
 mod dictionary;
 mod entry;
@@ -19,6 +21,8 @@ mod sense;
 mod serializable;
 mod translation;
 
+pub use self::attestation::*;
+pub use self::date::*;
 pub use self::definition::*;
 pub use self::dictionary::*;
 pub use self::entry::*;
