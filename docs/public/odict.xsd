@@ -74,12 +74,44 @@
     <xs:attribute name="lemma" type="xs:string"/>
   </xs:complexType>
 
+  <xs:complexType name="transliterationType">
+    <xs:attribute name="bcp47" type="xs:string" use="required"/>
+    <xs:attribute name="value" type="xs:string" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="etymonType">
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="transliteration" type="transliterationType"/>
+      <xs:element name="translation" type="translationType"/>
+    </xs:choice>
+    <xs:attribute name="kind" type="xs:string"/>
+    <xs:attribute name="qualifier" type="xs:string"/>
+    <xs:attribute name="bcp47" type="xs:string" use="required"/>
+    <xs:attribute name="term" type="xs:string" use="required"/>
+    <xs:attribute name="valueDatcat" type="xs:string"/>
+  </xs:complexType>
+
+  <xs:complexType name="descendantType">
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="transliteration" type="transliterationType"/>
+      <xs:element name="translation" type="translationType"/>
+    </xs:choice>
+    <xs:attribute name="kind" type="xs:string"/>
+    <xs:attribute name="qualifier" type="xs:string"/>
+    <xs:attribute name="bcp47" type="xs:string" use="required"/>
+    <xs:attribute name="term" type="xs:string" use="required"/>
+    <xs:attribute name="valueDatcat" type="xs:string"/>
+  </xs:complexType>
+
   <xs:complexType name="etyType">
     <xs:choice minOccurs="0" maxOccurs="unbounded">
       <xs:element name="pronunciation" type="pronunciationType"/>
+      <xs:element name="etymon" type="etymonType"/>
+      <xs:element name="descendant" type="descendantType"/>
       <xs:element name="sense" type="senseType"/>
     </xs:choice>
     <xs:attribute name="id" type="xs:string"/>
+    <xs:attribute name="stratum" type="xs:string"/>
     <xs:attribute name="description" type="xs:string"/>
   </xs:complexType>
 

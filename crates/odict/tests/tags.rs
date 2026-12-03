@@ -94,7 +94,9 @@ fn test_form_with_tags() {
     senses.insert(sense);
 
     let etymology = odict::schema::Etymology {
-        stratum: None, etymons: vec![], descendants: vec![],
+        stratum: None,
+        etymons: vec![],
+        descendants: vec![],
         id: None,
         pronunciations: vec![],
         description: None,

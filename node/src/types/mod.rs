@@ -2,6 +2,7 @@ mod definition;
 mod entry;
 mod enums;
 mod etymology;
+mod etymon;
 mod example;
 mod form;
 mod group;

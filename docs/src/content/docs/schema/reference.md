@@ -11,6 +11,10 @@ dictionary
     ├── ety
     │   ├── pronunciation
     │   │   └── url
+    │   ├── etymon
+    │   │   ├── transliteration …
+    │   │   └── translation …
+    │   ├── descendant …
     │   └── sense
     │       ├── group
     │       │   └── definition …
@@ -88,13 +92,78 @@ not prescribe whether larger or smaller numbers are more important.
 | ------------- | -------- | -------- |
 | `id`          | `string` | No       |
 | `description` | `string` | No       |
+| `stratum`     | URI      | No       |
 
 #### Child elements
 
 | Element                             | Min | Max       |
 | ----------------------------------- | --- | --------- |
 | [`<pronunciation>`](#pronunciation) | 0   | unbounded |
+| [`<etymon>`](#etymon)               | 0   | unbounded |
+| [`<descendant>`](#descendant)       | 0   | unbounded |
 | [`<sense>`](#sense)                 | 0   | unbounded |
+
+`description` is free-text etymology. `<etymon>` and `<descendant>` record the
+same history as typed, searchable links. `stratum` names the import layer a
+word belongs to, such as one of the Sino-Japanese reading strata, as a URI.
+
+---
+
+### `<etymon>`
+
+A word in another language (or an earlier stage) that this word comes from or
+is related to, modeled on the OntoLex etymology module.
+
+#### Attributes
+
+| Attribute     | Type                      | Required |
+| ------------- | ------------------------- | -------- |
+| `term`        | `string`                  | Yes      |
+| `bcp47`       | [BCP 47](#language-tags)  | Yes      |
+| `kind`        | `string`                  | No       |
+| `qualifier`   | `string`                  | No       |
+| `valueDatcat` | URI                       | No       |
+
+`kind` is one of `inheritance`, `borrowing`, `cognate`, `calque`, or
+`doublet` (or a custom value). `qualifier` refines it, for example `learned`,
+`semi_learned`, `orthographic`, `adapted`, `unadapted`, `phono_semantic`, or
+`partial`. `bcp47` is the source language, including a reconstructed
+proto-language through a private-use tag such as `sem-Latn-x-gl-semi1276`.
+
+#### Child elements
+
+| Element                                 | Min | Max       |
+| --------------------------------------- | --- | --------- |
+| [`<transliteration>`](#transliteration) | 0   | unbounded |
+| [`<translation>`](#translation)         | 0   | unbounded |
+
+```xml
+<ety description="From Classical Persian تاجیک (tājīk, “non-Turk”).">
+  <etymon kind="borrowing" bcp47="fa-Arab" term="تاجیک">
+    <transliteration bcp47="fa-Latn" value="tājīk" />
+    <translation bcp47="en" value="non-Turk" />
+  </etymon>
+</ety>
+```
+
+---
+
+### `<descendant>`
+
+The reverse of `<etymon>`: a word in another language that comes from this
+one. It takes the same attributes and children as `<etymon>`, and is only for
+links across languages.
+
+---
+
+### `<transliteration>`
+
+A transliteration of an etymon's or descendant's term.
+
+| Attribute | Type                     | Required |
+| --------- | ------------------------ | -------- |
+| `bcp47`   | [BCP 47](#language-tags) | Yes      |
+| `value`   | `string`                 | Yes      |
 
 ---
 

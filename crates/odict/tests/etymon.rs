@@ -34,7 +34,11 @@ mod etymon_tests {
         assert_eq!(first.translations[0].value, "non-Turk");
 
         // the prose description remains the authoritative full account
-        assert!(ety.description.as_ref().unwrap().contains("Classical Persian"));
+        assert!(ety
+            .description
+            .as_ref()
+            .unwrap()
+            .contains("Classical Persian"));
     }
 
     #[test]

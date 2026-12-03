@@ -4,9 +4,9 @@ use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 use odict::schema::{
-    Bcp47, Definition, DefinitionType, Dictionary, Entry, EntryRef, EntrySet, Etymology, Example,
-    Form, FormKind, Group, MediaURL, Note, PartOfSpeech, Pronunciation, Sense, SenseSet,
-    Translation,
+    Bcp47, Definition, DefinitionType, Descendant, Dictionary, Entry, EntryRef, EntrySet,
+    Etymology, Etymon, EtymonKind, EtymonQualifier, Example, Form, FormKind, Group, MediaURL, Note,
+    PartOfSpeech, Pronunciation, Sense, SenseSet, Translation, Transliteration,
 };
 use serde_reflection::{
     ContainerFormat, Error as ReflectionError, Format, Named, Registry, Samples, Tracer,
@@ -151,6 +151,37 @@ fn sample_dictionary() -> Dictionary {
             }],
             senses,
             description: Some("etymology".to_string()),
+            stratum: Some("https://odict.org/strata/sino-xenic".to_string()),
+            etymons: vec![Etymon {
+                kind: Some(EtymonKind::Borrowing),
+                qualifier: Some(EtymonQualifier::Learned),
+                bcp47: bcp47("fa-Arab"),
+                term: "تاجیک".to_string(),
+                value_datcat: Some("https://odict.org/etymology/borrowing".to_string()),
+                transliterations: vec![Transliteration {
+                    bcp47: bcp47("fa-Latn"),
+                    value: "tājīk".to_string(),
+                }],
+                translations: vec![Translation {
+                    bcp47: bcp47("en"),
+                    value: "non-Turk".to_string(),
+                }],
+            }],
+            descendants: vec![Descendant {
+                kind: Some(EtymonKind::Borrowing),
+                qualifier: Some(EtymonQualifier::Learned),
+                bcp47: bcp47("ru"),
+                term: "таджик".to_string(),
+                value_datcat: Some("https://odict.org/etymology/borrowing".to_string()),
+                transliterations: vec![Transliteration {
+                    bcp47: bcp47("ru-Latn"),
+                    value: "tadžik".to_string(),
+                }],
+                translations: vec![Translation {
+                    bcp47: bcp47("en"),
+                    value: "Tajik".to_string(),
+                }],
+            }],
         }],
         media: vec![media_url("./media.png")],
         rank: Some(1),
@@ -191,6 +222,9 @@ fn preferred_type_order() -> &'static [&'static str] {
         "group",
         "form",
         "sense",
+        "transliteration",
+        "etymon",
+        "descendant",
         "ety",
         "entry",
         "dictionary",
@@ -469,6 +503,8 @@ mod tests {
 
         assert!(schema.contains("<xs:element name=\"entry\" type=\"entryType\""));
         assert!(schema.contains("<xs:element name=\"ety\" type=\"etyType\""));
+        assert!(schema.contains("<xs:element name=\"etymon\" type=\"etymonType\""));
+        assert!(schema.contains("<xs:element name=\"descendant\" type=\"descendantType\""));
         assert!(schema.contains("<xs:element name=\"pronunciation\" type=\"pronunciationType\""));
         assert!(schema.contains("<xs:element name=\"media\" type=\"urlType\""));
         assert!(schema.contains("<xs:element name=\"sense\" type=\"senseType\""));
@@ -513,6 +549,9 @@ mod tests {
             "dictionary",
             "entry",
             "ety",
+            "etymon",
+            "descendant",
+            "transliteration",
             "sense",
             "form",
             "group",
@@ -538,6 +577,7 @@ mod tests {
             "see",
             "rank",
             "description",
+            "stratum",
             "pos",
             "lemma",
             "kind",

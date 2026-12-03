@@ -18,38 +18,38 @@ mod resolve_tests {
             name: None,
             bcp47: Default::default(),
             entries: entryset! {
-              Entry {
-                rank: None,
-                media: vec![],
-                term: "dog".to_string(),
-                see_also: None,
-                etymologies: vec![
-                  Etymology {
-        stratum: None, etymons: vec![], descendants: vec![],
-                    id: None,
-                    description: None,
-                    pronunciations: vec![],
-                    senses: senseset![ Sense {
-                        pos: PartOfSpeech::N,
-                        lemma: None,
-                        forms: vec![],
-                        translations: vec![],
-                        definitions: vec![
-                        DefinitionType::Definition(
-                            Definition {
-                              id: None,
-                              value: "A domesticated carnivorous mammal.".into(),
-                              examples: vec![],
-                              notes: vec![],
-                            }
-                          )
-                        ],
-                        tags: vec![],
-                      }]
+                  Entry {
+                    rank: None,
+                    media: vec![],
+                    term: "dog".to_string(),
+                    see_also: None,
+                    etymologies: vec![
+                      Etymology {
+            stratum: None, etymons: vec![], descendants: vec![],
+                        id: None,
+                        description: None,
+                        pronunciations: vec![],
+                        senses: senseset![ Sense {
+                            pos: PartOfSpeech::N,
+                            lemma: None,
+                            forms: vec![],
+                            translations: vec![],
+                            definitions: vec![
+                            DefinitionType::Definition(
+                                Definition {
+                                  id: None,
+                                  value: "A domesticated carnivorous mammal.".into(),
+                                  examples: vec![],
+                                  notes: vec![],
+                                }
+                              )
+                            ],
+                            tags: vec![],
+                          }]
+                      }
+                    ]
                   }
-                ]
-              }
-            },
+                },
         };
 
         // Test resolving an existing entry
