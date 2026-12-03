@@ -247,22 +247,22 @@ Definitions can have `<example>` and `<note>` children. Use notes for extra cont
 ## Pronunciations and media
 
 Pronunciations can be attached to etymologies and examples. This allows entries with distinct origins to carry different pronunciations, while
-examples can describe how a complete phrase is spoken. The `kind` attribute is optional and supports standard values such as `ipa`, `pinyin`,
-`hiragana`, and `romaji`, as well as custom strings.
+examples can describe how a complete phrase is spoken. The optional `lang` attribute is a [BCP 47](https://www.rfc-editor.org/info/bcp47) language
+tag naming the language and notation of the pronunciation, such as `en-GB-fonipa` (British English in IPA) or `zh-Latn-pinyin`.
 
 ```xml
 <entry term="hello">
   <ety>
-    <pronunciation kind="ipa" value="həˈləʊ">
+    <pronunciation lang="en-GB-fonipa" value="həˈləʊ">
       <url src="./audio/hello_uk.mp3" type="audio/mpeg" description="British" />
     </pronunciation>
-    <pronunciation kind="ipa" value="hɛˈloʊ">
+    <pronunciation lang="en-US-fonipa" value="hɛˈloʊ">
       <url src="./audio/hello_us.mp3" type="audio/mpeg" description="American" />
     </pronunciation>
     <sense pos="intj">
       <definition value="A greeting">
         <example value="Hello, how are you?">
-          <pronunciation kind="ipa" value="həˈləʊ haʊ ɑː juː" />
+          <pronunciation lang="en-GB-fonipa" value="həˈləʊ haʊ ɑː juː" />
         </example>
       </definition>
     </sense>
@@ -274,13 +274,13 @@ examples can describe how a complete phrase is spoken. The `kind` attribute is o
 Entry-level `<media>` elements can point to images, audio, video, or other resources. Both `<media>` and the `<url>` children of pronunciations accept
 absolute HTTP(S) URLs or relative paths beginning with `./` or `/`.
 
-Pronunciation kinds are especially useful for non-Latin scripts:
+Language tags are especially useful for non-Latin scripts:
 
 ```xml
 <entry term="你好">
   <ety>
-    <pronunciation kind="pinyin" value="nǐ hǎo" />
-    <pronunciation kind="ipa" value="ni˨˩ xɑʊ̯˧˥" />
+    <pronunciation lang="zh-Latn-pinyin" value="nǐ hǎo" />
+    <pronunciation lang="zh-fonipa" value="ni˨˩ xɑʊ̯˧˥" />
     ...
   </ety>
 </entry>

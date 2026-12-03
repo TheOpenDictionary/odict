@@ -264,7 +264,8 @@ Translations can be attached directly to a sense or to an example.
 | `lang`    | `string` | Yes      |
 | `value`   | `string` | Yes      |
 
-Use a language code such as `en`, `fr`, or `zh-Hant` for `lang`.
+`lang` is a [BCP 47](https://www.rfc-editor.org/info/bcp47) language tag such
+as `en`, `fr`, or `zh-Hant`, the same format as HTML's `lang` attribute.
 
 ---
 
@@ -289,7 +290,7 @@ metadata.
 
 | Attribute | Type     | Required |
 | --------- | -------- | -------- |
-| `kind`    | `string` | No       |
+| `lang`    | `string` | No       |
 | `value`   | `string` | Yes      |
 
 #### Child elements
@@ -298,9 +299,26 @@ metadata.
 | --------------- | --- | --------- |
 | [`<url>`](#url) | 0   | unbounded |
 
-ODict recognizes `ipa`, `pinyin`, `hiragana`, `romaji`, `katakana`, `yale`,
-`jyutping`, `bopomofo`, and `hepburn` as standard `kind` values. Custom strings
-are also accepted.
+`lang` is a [BCP 47](https://www.rfc-editor.org/info/bcp47) language tag that
+names both the language and the notation of `value`. The notation usually goes
+in a script or variant subtag:
+
+| Notation      | `lang`              |
+| ------------- | ------------------- |
+| IPA           | `en-fonipa`         |
+| Pinyin        | `zh-Latn-pinyin`    |
+| Bopomofo      | `zh-Bopo`           |
+| Jyutping      | `yue-Latn-jyutping` |
+| Wade–Giles    | `zh-Latn-wadegile`  |
+| Hiragana      | `ja-Hira`           |
+| Katakana      | `ja-Kana`           |
+| Romaji        | `ja-Latn`           |
+| Hepburn       | `ja-Latn-hepburn`   |
+| Yale (Korean) | `ko-Latn-x-yale`    |
+
+A notation without a registered subtag goes in a private-use (`-x-`) subtag, as
+with Yale above. Tags are stored in canonical casing, so `yue-latn-jyutping`
+becomes `yue-Latn-jyutping`. Malformed tags are rejected.
 
 ---
 
