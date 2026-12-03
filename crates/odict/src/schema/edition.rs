@@ -106,10 +106,7 @@ impl Edition {
 
     /// The standards stack this edition pins, or `None` if unknown.
     pub fn stack(&self) -> Option<&'static Stack> {
-        MANIFEST
-            .iter()
-            .find(|(e, _)| *e == self.0)
-            .map(|(_, s)| s)
+        MANIFEST.iter().find(|(e, _)| *e == self.0).map(|(_, s)| s)
     }
 
     /// Resolve a declared edition to the effective one: omitted ⇒ earliest; a

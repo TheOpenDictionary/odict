@@ -42,12 +42,20 @@ elements with a minimum of `0` can be omitted.
 | --------- | -------- | -------- |
 | `id`      | `string` | No       |
 | `name`    | `string` | No       |
+| `edition` | `YYYY-MM`| No       |
 
 #### Child elements
 
 | Element             | Min | Max       |
 | ------------------- | --- | --------- |
 | [`<entry>`](#entry) | 0   | unbounded |
+
+`edition` pins the version of the ODict schema rules and of the external
+standards (Universal Dependencies, Unicode CLDR, the IANA language subtag
+registry, …) that the document was written against. It is a year and month,
+such as `2026-06`. When it is omitted, the earliest edition is assumed. An
+unknown edition is a compile error. The compiler records the resolved edition in
+the compiled `.odict` file.
 
 ---
 
