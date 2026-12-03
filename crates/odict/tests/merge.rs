@@ -27,7 +27,10 @@ mod merge_tests {
                         tags: vec![],
                         translations: vec![],
                         forms: vec![],
-                        morphology: Some(Morphology { pos: Some(Upos::Noun), ..Default::default() }),
+                        morphology: Some(Morphology {
+                            pos: Some(Upos::Noun),
+                            ..Default::default()
+                        }),
                         lemma: None,
                         definitions: vec![DefinitionType::Definition(Definition {
                             id: None,
@@ -85,7 +88,10 @@ mod merge_tests {
                     term: "dog".to_string(),
                     etymologies: vec![Etymology {
                         senses: senseset![Sense {
-                            morphology: Some(Morphology { pos: Some(Upos::Noun), ..Default::default() }),
+                            morphology: Some(Morphology {
+                                pos: Some(Upos::Noun),
+                                ..Default::default()
+                            }),
                             definitions: vec![DefinitionType::Definition(Definition {
                                 id: None,
                                 value: "some definition".into(),
@@ -102,7 +108,10 @@ mod merge_tests {
                     term: "cat".to_string(),
                     etymologies: vec![Etymology {
                         senses: senseset![Sense {
-                            morphology: Some(Morphology { pos: Some(Upos::Noun), ..Default::default() }),
+                            morphology: Some(Morphology {
+                                pos: Some(Upos::Noun),
+                                ..Default::default()
+                            }),
                             definitions: vec![DefinitionType::Definition(Definition {
                                 id: None,
                                 value: "some other definition".into(),

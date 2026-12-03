@@ -15,6 +15,7 @@ mod save;
 
 mod lookup;
 mod media_url;
+mod morphology;
 mod note;
 mod pronunciation;
 mod search;

@@ -9,6 +9,7 @@ mod index;
 mod load;
 mod lookup;
 mod media_url;
+mod morphology;
 mod note;
 mod pronunciation;
 mod save;

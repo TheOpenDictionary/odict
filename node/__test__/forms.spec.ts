@@ -54,10 +54,12 @@ test("Form support - should handle entries with forms", async (t) => {
   });
 
   t.is(sense.forms[1].term, "running");
+  // ADR-0002 moved `superlative` into morphology (Degree=Sup); the old kind is
+  // preserved verbatim as a custom value.
   t.deepEqual(sense.forms[1].kind, {
     name: "FormKind",
     value: "superlative",
-    variant: "superlative",
+    variant: "other",
   });
 
   t.is(sense.forms[2].term, "runs");

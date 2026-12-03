@@ -29,7 +29,9 @@ fn sense_pos_attribute_reads_as_morphology() {
 
 #[test]
 fn unmapped_legacy_pos_is_kept_as_xpos() {
-    let sense = first_sense(&wrap(r#"<sense pos="adj_pn"><definition value="d"/></sense>"#));
+    let sense = first_sense(&wrap(
+        r#"<sense pos="adj_pn"><definition value="d"/></sense>"#,
+    ));
     let m = sense.morphology.expect("morphology");
     assert_eq!(m.pos, Some(Upos::X));
     let xpos = m.xpos();
@@ -48,8 +50,8 @@ fn explicit_morphology_wins_over_legacy_pos() {
 
 #[test]
 fn legacy_pos_is_never_emitted() {
-    let dict = Dictionary::from_str(&wrap(r#"<sense pos="v"><definition value="d"/></sense>"#))
-        .unwrap();
+    let dict =
+        Dictionary::from_str(&wrap(r#"<sense pos="v"><definition value="d"/></sense>"#)).unwrap();
     let xml = dict.to_xml(false).unwrap();
     assert!(xml.contains("<morphology"), "{xml}");
     assert!(!xml.contains(r#"sense pos="#), "{xml}");

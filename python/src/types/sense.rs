@@ -1,23 +1,24 @@
 use either::Either;
-use internal::ToEnumWrapper;
 use odict::schema::DefinitionType;
 use pyo3::prelude::*;
 
 use super::{
-    definition::Definition, enums::EnumWrapper, form::Form, group::Group, translation::Translation,
+    definition::Definition, form::Form, group::Group, morphology::Morphology,
+    translation::Translation,
 };
 
 /// A word sense — a specific meaning grouped by part of speech.
 ///
 /// Senses represent distinct meanings of a word under a given etymology.
-/// Each sense has a part of speech and contains definitions (or definition groups),
+/// Each sense has optional UD morphology (part of speech and features) and
+/// contains definitions (or definition groups),
 /// along with optional tags, translations, and inflected forms.
 #[pyclass(from_py_object)]
 #[derive(Debug, Clone)]
 pub struct Sense {
-    /// The part of speech for this sense (e.g. noun, verb, adjective).
+    /// The UD morphology layer (ADR-0002): UPOS, xpos and features, or `None`.
     #[pyo3(get)]
-    pub pos: EnumWrapper,
+    pub morphology: Option<Morphology>,
     /// Optional lemma reference linking to another entry.
     #[pyo3(get)]
     pub lemma: Option<String>,
@@ -38,7 +39,7 @@ pub struct Sense {
 impl From<odict::schema::Sense> for Sense {
     fn from(sense: odict::schema::Sense) -> Self {
         Sense {
-            pos: sense.pos.to_enum_wrapper().into(),
+            morphology: sense.morphology.map(Into::into),
             lemma: sense.lemma.map(|entry_ref| entry_ref.to_string()),
             definitions: sense
                 .definitions
