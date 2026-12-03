@@ -54,7 +54,8 @@ The simplest valid dictionary:
 <dictionary>
   <entry term="hello">
     <ety>
-      <sense pos="intj">
+      <sense>
+        <morphology pos="intj" />
         <definition value="A greeting" />
       </sense>
     </ety>
@@ -70,7 +71,8 @@ attribute:
 ```xml
 <entry term="run">
   <ety>
-    <sense pos="v">
+    <sense>
+      <morphology pos="verb" />
       <definition value="To move swiftly on foot" />
     </sense>
   </ety>
@@ -88,7 +90,8 @@ Use `rank` on an entry when you have frequency data. Lower or higher rank semant
 ```xml
 <entry term="run" rank="100">
   <ety>
-    <sense pos="v">
+    <sense>
+      <morphology pos="verb" />
       <definition value="To move swiftly on foot" />
     </sense>
   </ety>
@@ -102,12 +105,14 @@ If a word has multiple distinct origins, you can define multiple `<ety>` element
 ```xml
 <entry term="bank">
   <ety description="From Italian banca (bench)">
-    <sense pos="n">
+    <sense>
+      <morphology pos="noun" />
       <definition value="A financial institution" />
     </sense>
   </ety>
   <ety description="From Old Norse bakki">
-    <sense pos="n">
+    <sense>
+      <morphology pos="noun" />
       <definition value="The land alongside a river" />
     </sense>
   </ety>
@@ -116,19 +121,36 @@ If a word has multiple distinct origins, you can define multiple `<ety>` element
 
 ## Senses and parts of speech
 
-Within an etymology, `<sense>` elements group definitions by part of speech. The `pos` attribute accepts standard codes like `n` (noun), `v` (verb),
-`adj` (adjective), etc. See the [reference](/schema/reference/#parts-of-speech) for the full list.
+Within an etymology, `<sense>` elements group definitions by part of speech. A sense's part of speech and grammatical features go in a
+`<morphology>` child modeled on [Universal Dependencies](https://universaldependencies.org/): `pos` takes a universal part of speech (UPOS)
+such as `noun`, `verb`, or `adj`, and features such as gender or number are child elements. See the
+[reference](/schema/reference/#morphology) for the full model.
 
 ```xml
-<sense pos="n">
+<sense>
+  <morphology pos="noun" />
   <definition value="An animal" />
 </sense>
-<sense pos="v">
+<sense>
+  <morphology pos="verb" />
   <definition value="To follow persistently" />
 </sense>
 ```
 
-If the part of speech is unknown or not applicable, you can omit `pos` entirely.
+If the part of speech is unknown or not applicable, you can omit `<morphology>` entirely. Grammatical features work the same way on a sense
+and on a `<form>`:
+
+```xml
+<sense>
+  <morphology pos="noun">
+    <gender>Fem</gender>
+  </morphology>
+  <form kind="inflection" term="actrices">
+    <morphology><number>Plur</number></morphology>
+  </form>
+  <definition value="A woman who acts in plays or films" />
+</sense>
+```
 
 ### Lemma references
 
@@ -139,7 +161,8 @@ should match the `term` of the canonical `<entry>`.
 ```xml
 <entry term="running">
   <ety>
-    <sense pos="v" lemma="run">
+    <sense lemma="run">
+      <morphology pos="verb" />
       <definition value="The present participle of run" />
     </sense>
   </ety>
@@ -165,7 +188,8 @@ with multiple parts of speech can each have the correct set:
 ```xml
 <entry term="run">
   <ety>
-    <sense pos="v">
+    <sense>
+      <morphology pos="verb" />
       <form kind="conjugation" term="ran" />
       <form kind="conjugation" term="running" />
       <definition value="To move swiftly on foot" />
@@ -190,7 +214,8 @@ the standard kinds do not fit your source data.
 Tags describe usage labels such as register, dialect, domain, or grammar notes:
 
 ```xml
-<sense pos="n">
+<sense>
+  <morphology pos="noun" />
   <tag>informal</tag>
   <tag>slang</tag>
   <definition value="A person, especially a man" />
@@ -202,12 +227,13 @@ Tags describe usage labels such as register, dialect, domain, or grammar notes:
 Translations can appear on senses and examples:
 
 ```xml
-<sense pos="intj">
-  <translation lang="es" value="hola" />
-  <translation lang="fr" value="bonjour" />
+<sense>
+  <morphology pos="intj" />
+  <translation bcp47="es" value="hola" />
+  <translation bcp47="fr" value="bonjour" />
   <definition value="A greeting">
     <example value="Hello, world!">
-      <translation lang="es" value="Hola, mundo!" />
+      <translation bcp47="es" value="Hola, mundo!" />
     </example>
   </definition>
 </sense>
@@ -218,7 +244,8 @@ Translations can appear on senses and examples:
 When a sense has many definitions, you can organize them with `<group>`:
 
 ```xml
-<sense pos="v">
+<sense>
+  <morphology pos="verb" />
   <group description="Motion senses">
     <definition value="To move swiftly on foot" />
     <definition value="To flee" />
@@ -247,22 +274,24 @@ Definitions can have `<example>` and `<note>` children. Use notes for extra cont
 ## Pronunciations and media
 
 Pronunciations can be attached to etymologies and examples. This allows entries with distinct origins to carry different pronunciations, while
-examples can describe how a complete phrase is spoken. The `kind` attribute is optional and supports standard values such as `ipa`, `pinyin`,
-`hiragana`, and `romaji`, as well as custom strings.
+examples can describe how a complete phrase is spoken. The optional `bcp47` attribute is a BCP 47 language tag that names both the language
+and the notation, such as `en-GB-fonipa` (British English in IPA) or `cmn-Latn-pinyin` (Mandarin in Pinyin). See
+[Language tags](/schema/reference/#language-tags).
 
 ```xml
 <entry term="hello">
   <ety>
-    <pronunciation kind="ipa" value="həˈləʊ">
+    <pronunciation bcp47="en-GB-fonipa" value="həˈləʊ">
       <url src="./audio/hello_uk.mp3" type="audio/mpeg" description="British" />
     </pronunciation>
-    <pronunciation kind="ipa" value="hɛˈloʊ">
+    <pronunciation bcp47="en-US-fonipa" value="hɛˈloʊ">
       <url src="./audio/hello_us.mp3" type="audio/mpeg" description="American" />
     </pronunciation>
-    <sense pos="intj">
+    <sense>
+      <morphology pos="intj" />
       <definition value="A greeting">
         <example value="Hello, how are you?">
-          <pronunciation kind="ipa" value="həˈləʊ haʊ ɑː juː" />
+          <pronunciation bcp47="en-GB-fonipa" value="həˈləʊ haʊ ɑː juː" />
         </example>
       </definition>
     </sense>
@@ -274,13 +303,15 @@ examples can describe how a complete phrase is spoken. The `kind` attribute is o
 Entry-level `<media>` elements can point to images, audio, video, or other resources. Both `<media>` and the `<url>` children of pronunciations accept
 absolute HTTP(S) URLs or relative paths beginning with `./` or `/`.
 
-Pronunciation kinds are especially useful for non-Latin scripts:
+Because the tag carries the language as well as the notation, one entry can hold readings in several
+languages and notations side by side:
 
 ```xml
 <entry term="你好">
   <ety>
-    <pronunciation kind="pinyin" value="nǐ hǎo" />
-    <pronunciation kind="ipa" value="ni˨˩ xɑʊ̯˧˥" />
+    <pronunciation bcp47="cmn-Latn-pinyin" value="nǐ hǎo" />
+    <pronunciation bcp47="cmn-fonipa" value="ni˨˩ xɑʊ̯˧˥" />
+    <pronunciation bcp47="yue-Latn-jyutping" value="nei5 hou2" />
     ...
   </ety>
 </entry>

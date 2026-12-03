@@ -1,14 +1,12 @@
 use pyo3::prelude::*;
-use structural_convert::StructuralConvert;
 
 /// A translation of a word, definition, or example into another language.
 #[pyclass(from_py_object)]
-#[derive(Debug, Clone, StructuralConvert)]
-#[convert(from(odict::schema::Translation))]
+#[derive(Debug, Clone)]
 pub struct Translation {
-    /// The BCP-47 language code (e.g. `"fra"`, `"deu"`).
+    /// The target language as a BCP 47 tag (e.g. `"fr"`, `"zh-Hant"`).
     #[pyo3(get)]
-    pub lang: String,
+    pub bcp47: String,
 
     /// The translated text.
     #[pyo3(get)]
@@ -18,7 +16,16 @@ pub struct Translation {
 #[pymethods]
 impl Translation {
     #[new]
-    pub fn new(lang: String, value: String) -> Self {
-        Self { lang, value }
+    pub fn new(bcp47: String, value: String) -> Self {
+        Self { bcp47, value }
+    }
+}
+
+impl From<odict::schema::Translation> for Translation {
+    fn from(t: odict::schema::Translation) -> Self {
+        Self {
+            bcp47: t.bcp47.to_string(),
+            value: t.value,
+        }
     }
 }

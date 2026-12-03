@@ -4,7 +4,7 @@ mod merge_tests {
     use odict::{
         entryset,
         schema::{
-            Definition, DefinitionType, Dictionary, Entry, Etymology, PartOfSpeech, Sense, ID,
+            Definition, DefinitionType, Dictionary, Entry, Etymology, Morphology, Sense, Upos, ID,
         },
         senseset,
     };
@@ -14,6 +14,7 @@ mod merge_tests {
         let dict1 = Dictionary {
             id: ID::new(),
             name: None,
+            bcp47: Default::default(),
             entries: entryset![Entry {
                 rank: None,
                 media: vec![],
@@ -27,7 +28,10 @@ mod merge_tests {
                         tags: vec![],
                         translations: vec![],
                         forms: vec![],
-                        pos: PartOfSpeech::N,
+                        morphology: Some(Morphology {
+                            pos: Some(Upos::Noun),
+                            ..Default::default()
+                        }),
                         lemma: None,
                         definitions: vec![DefinitionType::Definition(Definition {
                             id: None,
@@ -43,6 +47,7 @@ mod merge_tests {
         let dict2 = Dictionary {
             id: ID::new(),
             name: None,
+            bcp47: Default::default(),
             entries: entryset! {
               Entry {
                   rank: None,
@@ -56,7 +61,7 @@ mod merge_tests {
                       senses: senseset! [
                           Sense {
                               tags: vec![],
-                              pos: PartOfSpeech::N,
+                              morphology: Some(Morphology { pos: Some(Upos::Noun), ..Default::default() }),
                               forms: vec![],
                               translations: vec![],
                               lemma: None,
@@ -80,12 +85,16 @@ mod merge_tests {
         let expected = Dictionary {
             id: ID::new(),
             name: None,
+            bcp47: Default::default(),
             entries: entryset![
                 Entry {
                     term: "dog".to_string(),
                     etymologies: vec![Etymology {
                         senses: senseset![Sense {
-                            pos: PartOfSpeech::N,
+                            morphology: Some(Morphology {
+                                pos: Some(Upos::Noun),
+                                ..Default::default()
+                            }),
                             definitions: vec![DefinitionType::Definition(Definition {
                                 id: None,
                                 value: "some definition".into(),
@@ -102,7 +111,10 @@ mod merge_tests {
                     term: "cat".to_string(),
                     etymologies: vec![Etymology {
                         senses: senseset![Sense {
-                            pos: PartOfSpeech::N,
+                            morphology: Some(Morphology {
+                                pos: Some(Upos::Noun),
+                                ..Default::default()
+                            }),
                             definitions: vec![DefinitionType::Definition(Definition {
                                 id: None,
                                 value: "some other definition".into(),
