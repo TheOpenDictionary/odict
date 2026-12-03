@@ -6,6 +6,7 @@ mod example;
 mod form;
 mod group;
 mod index;
+mod language_tag;
 
 #[cfg(feature = "node")]
 mod load;
