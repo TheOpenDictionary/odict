@@ -89,7 +89,7 @@ could hold.
 dating), shaped by TEI's `att.datable.w3c` — the human-readable rendering as content, the machine value in
 attributes:
 
-```
+```text
 Date {
   value:      Option<String>   // verbatim, source calendar: "ca. 1480" / "1001–14頃" / "延暦十三年"
   when:       Option<String>   // exact point — proleptic Gregorian ISO 8601
@@ -122,7 +122,7 @@ Date {
 
 ## `source` flat, `witness` its own field
 
-```
+```text
 Attestation {
   id:      Option<String>      // stable @id, like <definition>/<note>
   date:    Option<Date>        // the sortable key — first/this attestation

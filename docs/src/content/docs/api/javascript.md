@@ -267,7 +267,20 @@ interface Definition {
   id?: string;
   value: string;
   examples: Example[];
+  attested: Attestation[]; // dated, sourced evidence (ADR-0006)
   notes: Note[];
+}
+```
+
+### `Attestation`
+
+```typescript
+interface Attestation {
+  id?: string;
+  source?: string; // bibliographic citation, verbatim
+  witness?: string; // edition or manuscript quoted
+  date?: { when?: string; notBefore?: string; notAfter?: string; cert?: string; value: string };
+  example?: Example; // the quotation
 }
 ```
 

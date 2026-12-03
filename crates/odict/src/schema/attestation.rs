@@ -52,7 +52,8 @@ mod tests {
 
     #[test]
     fn bare_first_date_without_example() {
-        let xml = r#"<attested source="OED"><date when="1480" cert="low">ca. 1480</date></attested>"#;
+        let xml =
+            r#"<attested source="OED"><date when="1480" cert="low">ca. 1480</date></attested>"#;
         let a: Attestation = from_str(xml).unwrap();
         assert_eq!(a.source.as_deref(), Some("OED"));
         let date = a.date.expect("date present");
@@ -71,7 +72,10 @@ mod tests {
         );
         assert_eq!(a.date.expect("date present").when.as_deref(), Some("1988"));
         let example = a.example.expect("example present");
-        assert_eq!(example.value, "Traditional dictionaries such as Hornby's (1974) …");
+        assert_eq!(
+            example.value,
+            "Traditional dictionaries such as Hornby's (1974) …"
+        );
     }
 
     #[test]

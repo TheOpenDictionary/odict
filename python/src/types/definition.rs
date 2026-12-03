@@ -1,7 +1,7 @@
 use pyo3::prelude::*;
 use structural_convert::StructuralConvert;
 
-use super::{note::Note, Example};
+use super::{attestation::Attestation, note::Note, Example};
 
 /// A single definition of a word sense.
 ///
@@ -19,6 +19,9 @@ pub struct Definition {
     /// Usage examples illustrating this definition.
     #[pyo3(get)]
     pub examples: Vec<Example>,
+    /// Dated, sourced evidence for this definition (ADR-0006).
+    #[pyo3(get)]
+    pub attested: Vec<Attestation>,
     /// Additional notes about this definition.
     #[pyo3(get)]
     pub notes: Vec<Note>,
