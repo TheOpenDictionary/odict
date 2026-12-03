@@ -3,7 +3,10 @@ use std::hash::Hash;
 use serde::Serialize;
 use structural_convert::StructuralConvert;
 
-use crate::schema::{DefinitionType, Morphology, Sense, Usage, UsageChild};
+use crate::schema::{
+    DefinitionType, Morphology, SemanticQualifier, Sense, SenseRelation, SenseRelationKind, Usage,
+    UsageChild,
+};
 
 use super::{DefinitionJSON, EntryRefJSON, GroupJSON, LexicalRelationJSON, TranslationJSON};
 
@@ -119,6 +122,29 @@ pub fn usage_items(usage: &Usage) -> Vec<UsageItemJSON> {
         .collect()
 }
 
+/// A typed semantic relation (ADR-0004) flattened for JSON.
+#[derive(Serialize, PartialEq, Eq)]
+pub struct SenseRelationJSON {
+    pub term: EntryRefJSON,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub kind: Option<SenseRelationKind>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub qualifier: Option<SemanticQualifier>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value_datcat: Option<String>,
+}
+
+impl From<SenseRelation> for SenseRelationJSON {
+    fn from(rel: SenseRelation) -> Self {
+        Self {
+            term: rel.term.into(),
+            kind: rel.kind,
+            qualifier: rel.qualifier,
+            value_datcat: rel.value_datcat,
+        }
+    }
+}
+
 #[derive(Serialize, PartialEq, Eq)]
 pub struct SenseJSON {
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -141,6 +167,9 @@ pub struct SenseJSON {
 
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub lexical: Vec<LexicalRelationJSON>,
+
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub semantic: Vec<SenseRelationJSON>,
 }
 
 impl From<Sense> for SenseJSON {
@@ -153,6 +182,7 @@ impl From<Sense> for SenseJSON {
             tags: sense.tags,
             translations: sense.translations.into_iter().map(Into::into).collect(),
             lexical: sense.lexical.into_iter().map(Into::into).collect(),
+            semantic: sense.semantic.into_iter().map(Into::into).collect(),
         }
     }
 }

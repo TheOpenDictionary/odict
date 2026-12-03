@@ -5,7 +5,7 @@ use rkyv::with::{AsBox, MapNiche};
 use crate::schema::{LexicalRelation, Translation};
 use crate::serializable;
 
-use super::{Definition, EntryRef, Group, Morphology, Upos, Usage};
+use super::{Definition, EntryRef, Group, Morphology, SenseRelation, Upos, Usage};
 
 /// Creates a `SenseSet` from a list of elements.
 ///
@@ -85,6 +85,12 @@ serializable! {
     #[serde(default, rename = "lexical")]
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub lexical: Vec<LexicalRelation>,
+
+    /// Typed lexico-semantic relations to other entries (ADR-0004): the
+    /// `SenseRelation` twin of `lexical`, on the OntoLex meaning axis.
+    #[serde(default, rename = "semantic")]
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub semantic: Vec<SenseRelation>,
   }
 }
 

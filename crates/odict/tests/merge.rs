@@ -33,6 +33,7 @@ mod merge_tests {
                             pos: Some(Upos::Noun),
                             ..Default::default()
                         }),
+                        semantic: vec![],
                         lemma: None,
                         definitions: vec![DefinitionType::Definition(Definition {
                             id: None,
@@ -64,6 +65,7 @@ mod merge_tests {
                               tags: vec![],
                               morphology: Some(Morphology { pos: Some(Upos::Noun), ..Default::default() }),
                               lexical: vec![], usage: None,
+                              semantic: vec![],
                               translations: vec![],
                               lemma: None,
                               definitions: vec![
