@@ -1,11 +1,10 @@
 mod definition;
 mod entry;
-mod enums;
 mod etymology;
 mod example;
-mod form;
 mod group;
 mod index;
+mod lexical;
 
 #[cfg(feature = "node")]
 mod load;
@@ -24,6 +23,7 @@ mod split;
 mod token;
 mod tokenize;
 mod translation;
+mod usage;
 
 #[cfg(feature = "node")]
 pub use load::*;

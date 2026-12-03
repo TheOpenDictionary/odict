@@ -138,16 +138,16 @@ such as `noun`, `verb`, or `adj`, and features such as gender or number are chil
 ```
 
 If the part of speech is unknown or not applicable, you can omit `<morphology>` entirely. Grammatical features work the same way on a sense
-and on a `<form>`:
+and on a `<lexical>` link to an inflected form:
 
 ```xml
 <sense>
   <morphology pos="noun">
     <gender>Fem</gender>
   </morphology>
-  <form kind="inflection" term="actrices">
+  <lexical kind="inflection" term="actrices">
     <morphology><number>Plur</number></morphology>
-  </form>
+  </lexical>
   <definition value="A woman who acts in plays or films" />
 </sense>
 ```
@@ -177,50 +177,62 @@ reference.
 The reference is exposed as part of the sense data; it does not make lookup
 automatically return the lemma entry. This differs from an entry's `see`
 attribute, which redirects lookup when redirect following is enabled. A
-`<form>` records the inverse relationship from a lemma to one of its forms. See
+`<lexical>` link records the inverse relationship from a lemma to one of its forms. See
 the [`<sense>` reference](/schema/reference/#sense) for a complete example.
 
-## Forms
+## Lexical relations
 
-Use `<form>` to describe inflections, conjugations, plurals, comparatives, and other related forms. Forms belong to a sense so homographs and words
-with multiple parts of speech can each have the correct set:
+Use `<lexical>` to link a sense to related entries: inflected forms, derivations, spelling variants, abbreviations, compounds, and homonyms. Links
+belong to a sense so homographs and words with multiple parts of speech can each have the correct set:
 
 ```xml
 <entry term="run">
   <ety>
     <sense>
       <morphology pos="verb" />
-      <form kind="conjugation" term="ran" />
-      <form kind="conjugation" term="running" />
+      <lexical kind="inflection" term="ran">
+        <morphology><tense>Past</tense></morphology>
+      </lexical>
+      <lexical kind="inflection" term="running">
+        <morphology><verbform>Part</verbform></morphology>
+      </lexical>
+      <lexical kind="derivation" term="runner" />
       <definition value="To move swiftly on foot" />
     </sense>
   </ety>
 </entry>
 ```
 
-Forms can also carry tags:
+The `kind` stays coarse: which inflection a form is goes in its own `<morphology>`. A link can also carry usage labels, for example to mark a regional
+spelling:
 
 ```xml
-<form kind="plural" term="words">
-  <tag>archaic</tag>
-</form>
+<lexical kind="variant" term="colour">
+  <usage><geographic bcp47="en-GB">British</geographic></usage>
+</lexical>
 ```
 
-The standard form kinds are `conjugation`, `inflection`, `plural`, `singular`, `comparative`, and `superlative`. You can also use a custom value when
-the standard kinds do not fit your source data.
+The standard kinds are `inflection`, `derivation`, `variant`, `abbreviation`, `compound`, `homophone`, `homograph`, and `homonym`. You can also use
+a custom value when they don't fit your source data. The element was called `<form>` before, and the old name is still accepted.
 
-## Tags
+## Usage labels
 
-Tags describe usage labels such as register, dialect, domain, or grammar notes:
+Usage labels such as register, region, subject field, or currency go in a `<usage>` container, structured by
+[TEI Lex-0](https://dariah-eric.github.io/lexicalresources/pages/TEILex0/TEILex0.html):
 
 ```xml
 <sense>
   <morphology pos="noun" />
-  <tag>informal</tag>
-  <tag>slang</tag>
+  <usage>
+    <socioCultural>informal</socioCultural>
+    <socioCultural>slang</socioCultural>
+  </usage>
   <definition value="A person, especially a man" />
 </sense>
 ```
+
+`<tag>` remains available for open-ended, source-specific labels that fit nowhere else. See the [`<usage>` reference](/schema/reference/#usage)
+for every category.
 
 ## Translations
 

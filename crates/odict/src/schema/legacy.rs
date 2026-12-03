@@ -49,10 +49,22 @@ impl From<LegacyForm> for LexicalRelation {
             None => (None, None),
             Some(k) => match k.as_str() {
                 "conjugation" | "inflection" => (Some(LexicalKind::Inflection), None),
-                "plural" => (Some(LexicalKind::Inflection), Some(feature(MorphChild::Number, "Plur"))),
-                "singular" => (Some(LexicalKind::Inflection), Some(feature(MorphChild::Number, "Sing"))),
-                "comparative" => (Some(LexicalKind::Inflection), Some(feature(MorphChild::Degree, "Cmp"))),
-                "superlative" => (Some(LexicalKind::Inflection), Some(feature(MorphChild::Degree, "Sup"))),
+                "plural" => (
+                    Some(LexicalKind::Inflection),
+                    Some(feature(MorphChild::Number, "Plur")),
+                ),
+                "singular" => (
+                    Some(LexicalKind::Inflection),
+                    Some(feature(MorphChild::Number, "Sing")),
+                ),
+                "comparative" => (
+                    Some(LexicalKind::Inflection),
+                    Some(feature(MorphChild::Degree, "Cmp")),
+                ),
+                "superlative" => (
+                    Some(LexicalKind::Inflection),
+                    Some(feature(MorphChild::Degree, "Sup")),
+                ),
                 other => {
                     let de: serde::de::value::StrDeserializer<serde::de::value::Error> =
                         other.into_deserializer();

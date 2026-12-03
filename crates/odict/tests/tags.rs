@@ -1,4 +1,6 @@
-use odict::schema::{Entry, EntryRef, LexicalKind, LexicalRelation, Morphology, Sense, SenseSet, Upos};
+use odict::schema::{
+    Entry, EntryRef, LexicalKind, LexicalRelation, Morphology, Sense, SenseSet, Upos,
+};
 
 /// A `<lexical>` relation carrying only a term, kind and tags.
 fn lexical(term: &str, kind: LexicalKind, tags: Vec<String>) -> LexicalRelation {

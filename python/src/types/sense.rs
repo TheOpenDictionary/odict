@@ -3,8 +3,12 @@ use odict::schema::DefinitionType;
 use pyo3::prelude::*;
 
 use super::{
-    definition::Definition, form::Form, group::Group, morphology::Morphology,
+    definition::Definition,
+    group::Group,
+    lexical::LexicalRelation,
+    morphology::Morphology,
     translation::Translation,
+    usage::{usage_labels, UsageLabel},
 };
 
 /// A word sense — a specific meaning grouped by part of speech.
@@ -19,6 +23,9 @@ pub struct Sense {
     /// The UD morphology layer (ADR-0002): UPOS, xpos and features, or `None`.
     #[pyo3(get)]
     pub morphology: Option<Morphology>,
+    /// Usage labels (ADR-0003): register, domain, region, …
+    #[pyo3(get)]
+    pub usage: Vec<UsageLabel>,
     /// Optional lemma reference linking to another entry.
     #[pyo3(get)]
     pub lemma: Option<String>,
@@ -31,15 +38,17 @@ pub struct Sense {
     /// Translations of this sense into other languages.
     #[pyo3(get)]
     pub translations: Vec<Translation>,
-    /// Inflected forms of the word under this sense.
+    /// Typed links to related entries (ADR-0003): inflections, derivations,
+    /// variants, … (formerly `forms`).
     #[pyo3(get)]
-    pub forms: Vec<Form>,
+    pub lexical: Vec<LexicalRelation>,
 }
 
 impl From<odict::schema::Sense> for Sense {
     fn from(sense: odict::schema::Sense) -> Self {
         Sense {
             morphology: sense.morphology.map(Into::into),
+            usage: usage_labels(sense.usage),
             lemma: sense.lemma.map(|entry_ref| entry_ref.to_string()),
             definitions: sense
                 .definitions
@@ -51,7 +60,7 @@ impl From<odict::schema::Sense> for Sense {
                 .collect(),
             tags: sense.tags,
             translations: sense.translations.into_iter().map(|t| t.into()).collect(),
-            forms: sense.forms.into_iter().map(|f| f.into()).collect(),
+            lexical: sense.lexical.into_iter().map(Into::into).collect(),
         }
     }
 }

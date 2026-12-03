@@ -47,12 +47,6 @@ export interface Entry {
   media: Array<MediaURL>;
 }
 
-export interface EnumWrapper {
-  name: string;
-  variant: string;
-  value: string;
-}
-
 export interface Etymology {
   id?: string;
   pronunciations: Array<Pronunciation>;
@@ -73,14 +67,6 @@ export interface Feature {
   values: Array<string>;
 }
 
-export interface Form {
-  term: string;
-  kind?: EnumWrapper;
-  /** The form's UD features (ADR-0002), e.g. `Number=Plur`. */
-  morphology?: Morphology;
-  tags: Array<string>;
-}
-
 export interface Group {
   id?: string;
   description: string;
@@ -91,6 +77,23 @@ export interface IndexOptions {
   directory?: string;
   memory?: number;
   overwrite?: boolean;
+}
+
+/** A typed link to a related entry (ADR-0003), formerly `<form>`. */
+export interface LexicalRelation {
+  term: string;
+  /**
+   * `inflection`, `derivation`, `variant`, `abbreviation`, `compound`,
+   * `homophone`, `homograph`, `homonym`, or a custom value.
+   */
+  kind?: string;
+  /** A sub-type of `kind`, e.g. `acronym`. */
+  qualifier?: string;
+  /** The related form's own UD features, e.g. `Number=Plur`. */
+  morphology?: Morphology;
+  usage: Array<UsageLabel>;
+  note?: Note;
+  tags: Array<string>;
 }
 
 export interface LoadOptions {
@@ -156,11 +159,14 @@ export interface SearchOptions {
 export interface Sense {
   /** The UD morphology layer (ADR-0002): UPOS, xpos and features. */
   morphology?: Morphology;
+  /** Usage labels (ADR-0003): register, domain, region, … */
+  usage: Array<UsageLabel>;
   lemma?: string;
   definitions: Array<Definition | Group>;
   tags: Array<string>;
   translations: Array<Translation>;
-  forms: Array<Form>;
+  /** Typed links to related entries (ADR-0003), formerly `forms`. */
+  lexical: Array<LexicalRelation>;
 }
 
 export interface SplitOptions {
@@ -189,6 +195,20 @@ export interface Translation {
   /** Target language as a BCP 47 tag (ADR-0001). */
   bcp47: string;
   value: string;
+}
+
+/** One usage label (ADR-0003): a TEI Lex-0 category and its value. */
+export interface UsageLabel {
+  /**
+   * `socioCultural`, `domain`, `temporal`, `frequency`, `attitude`,
+   * `normativity`, `geographic`, or a custom `usg` type.
+   */
+  category: string;
+  value: string;
+  /** For `geographic`: the region as a BCP 47 tag (authoritative over `value`). */
+  bcp47?: string;
+  /** URI of the value's data category (e.g. a LexInfo concept), if given. */
+  valueDatcat?: string;
 }
 
 /** A language-specific part of speech (ADR-0002 `<xpos>`) and the tagset that defines it. */

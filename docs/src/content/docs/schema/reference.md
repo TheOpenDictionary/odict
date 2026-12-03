@@ -15,6 +15,8 @@ dictionary
     │       ├── morphology
     │       │   ├── xpos …
     │       │   └── <feature> … / feat …
+    │       ├── usage
+    │       │   └── <label> … / usg …
     │       ├── group
     │       │   └── definition …
     │       ├── definition
@@ -25,8 +27,10 @@ dictionary
     │       │       └── example …
     │       ├── tag …
     │       ├── translation …
-    │       └── form
+    │       └── lexical
     │           ├── morphology …
+    │           ├── usage …
+    │           ├── note …
     │           └── tag …
     └── media …
 ```
@@ -139,9 +143,9 @@ while the noun sense is already its own lemma:
   <ety>
     <sense>
       <morphology pos="verb" />
-      <form kind="inflection" term="saw">
+      <lexical kind="inflection" term="saw">
         <morphology><tense>Past</tense></morphology>
-      </form>
+      </lexical>
       <definition value="To perceive with the eyes" />
     </sense>
   </ety>
@@ -150,7 +154,7 @@ while the noun sense is already its own lemma:
 
 ODict preserves the lemma reference on the sense for applications to inspect. It
 does not redirect a lookup automatically. Use [`see` on `<entry>`](#entry) when
-one entry should redirect to another, and use `<form>` on the lemma's sense to
+one entry should redirect to another, and use `<lexical>` on the lemma's sense to
 describe the relationship in the other direction.
 
 #### Child elements
@@ -158,49 +162,102 @@ describe the relationship in the other direction.
 | Element                         | Min | Max       |
 | ------------------------------- | --- | --------- |
 | [`<morphology>`](#morphology)   | 0   | 1         |
+| [`<usage>`](#usage)             | 0   | 1         |
 | [`<group>`](#group)             | 0   | unbounded |
 | [`<definition>`](#definition)   | 0   | unbounded |
 | [`<tag>`](#tag)                 | 0   | unbounded |
 | [`<translation>`](#translation) | 0   | unbounded |
-| [`<form>`](#form)               | 0   | unbounded |
+| [`<lexical>`](#lexical)         | 0   | unbounded |
 
 ---
 
-### `<form>`
+### `<lexical>`
 
-Forms describe terms related to a particular sense, such as inflections,
-conjugations, plurals, comparatives, and superlatives.
+A typed link from a sense to another entry: an inflected form, a derivation, a
+spelling variant, an abbreviation, and so on. It was called `<form>` before; the
+old name is still accepted as a deprecated alias.
 
 #### Attributes
 
-| Attribute | Type       | Required |
-| --------- | ---------- | -------- |
-| `term`    | entry term | Yes      |
-| `kind`    | `string`   | No       |
+| Attribute   | Type       | Required |
+| ----------- | ---------- | -------- |
+| `term`      | entry term | Yes      |
+| `kind`      | `string`   | No       |
+| `qualifier` | `string`   | No       |
+
+`kind` is one of `inflection`, `derivation`, `variant`, `abbreviation`,
+`compound`, `homophone`, `homograph`, or `homonym`, or a custom value. It stays
+coarse: *which* inflection (plural, past tense, comparative, …) belongs in the
+linked form's own `<morphology>`, not in `kind`. `qualifier` refines the kind
+with a sub-type that describes the relation itself, such as `acronym`,
+`initialism`, `clipping`, or `contraction` for an abbreviation.
 
 #### Child elements
 
 | Element                       | Min | Max       |
 | ----------------------------- | --- | --------- |
 | [`<morphology>`](#morphology) | 0   | 1         |
+| [`<usage>`](#usage)           | 0   | 1         |
+| [`<note>`](#note)             | 0   | 1         |
 | [`<tag>`](#tag)               | 0   | unbounded |
-
-ODict recognizes `conjugation` and `inflection` as standard `kind` values.
-Custom strings are also accepted. Which form it is (plural, past tense,
-comparative, …) belongs in the form's own `<morphology>` features rather than
-in `kind`.
 
 ```xml
 <sense>
   <morphology pos="verb" />
-  <form kind="inflection" term="ran">
+  <lexical kind="inflection" term="ran">
     <morphology><tense>Past</tense></morphology>
-  </form>
-  <form kind="inflection" term="running">
-    <morphology><verbform>Part</verbform><tense>Pres</tense></morphology>
-  </form>
+  </lexical>
+  <lexical kind="variant" term="colour">
+    <usage><geographic bcp47="en-GB">British</geographic></usage>
+  </lexical>
+  <lexical kind="abbreviation" qualifier="acronym" term="NATO" />
   <definition value="To move swiftly on foot" />
 </sense>
+```
+
+When reading the old `<form>` element, the old `kind` values that named a
+grammatical category are converted: `plural`, `singular`, `comparative`, and
+`superlative` become `inflection` plus the matching feature (`Number=Plur`,
+`Degree=Cmp`, …), and `conjugation` becomes `inflection`.
+
+---
+
+### `<usage>`
+
+Usage labels for a sense or a lexical relation, structured by
+[TEI Lex-0](https://dariah-eric.github.io/lexicalresources/pages/TEILex0/TEILex0.html).
+Each child is one label; repeat a child for several values.
+
+| Element           | Describes                                |
+| ----------------- | ---------------------------------------- |
+| `<socioCultural>` | register or social group (`slang`)       |
+| `<domain>`        | subject field (`medicine`, `law`)        |
+| `<temporal>`      | currency in time (`archaic`, `dated`)    |
+| `<frequency>`     | how common the word is (`rare`)          |
+| `<attitude>`      | speaker attitude (`pejorative`)          |
+| `<normativity>`   | correctness (`nonstandard`)              |
+| `<geographic>`    | region, as a [BCP 47 tag](#language-tags) |
+| `<usg type="…">`  | any other category                       |
+
+#### Label attributes
+
+| Attribute     | Type                     | Required                |
+| ------------- | ------------------------ | ----------------------- |
+| `valueDatcat` | URI                      | No                      |
+| `bcp47`       | [BCP 47](#language-tags) | On `<geographic>` only  |
+| `type`        | `string`                 | On `<usg>` only         |
+
+`valueDatcat` names the value's data category, such as a
+[LexInfo](https://lexinfo.net/) concept. On `<geographic>`, `bcp47` is
+authoritative and the text is only a display label.
+
+```xml
+<usage>
+  <socioCultural>slang</socioCultural>
+  <domain>medicine</domain>
+  <geographic bcp47="en-GB">British</geographic>
+  <usg type="someNewAxis">x</usg>
+</usage>
 ```
 
 ---
@@ -371,9 +428,10 @@ still accepted as a deprecated alias.
 
 ### `<tag>`
 
-A tag is a text-only child of `<sense>` or `<form>`. Tags are open-ended labels
-for grammatical features, register, dialect, usage, or other source-specific
-metadata.
+A tag is a text-only child of `<sense>` or `<lexical>`. Tags are open-ended
+labels for source-specific metadata. Usage labels such as register, region, or
+subject field have a structured home in [`<usage>`](#usage), and grammatical
+features in [`<morphology>`](#morphology).
 
 ```xml
 <sense>

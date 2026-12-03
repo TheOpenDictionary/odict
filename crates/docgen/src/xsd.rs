@@ -5,8 +5,9 @@ use std::path::Path;
 use anyhow::{Context, Result, bail};
 use odict::schema::{
     Bcp47, Definition, DefinitionType, Dictionary, Entry, EntryRef, EntrySet, Etymology, Example,
-    FeatValue, Form, FormKind, GenericFeat, Group, MediaURL, MorphChild, Morphology, Note,
-    Pronunciation, Sense, SenseSet, Translation, Upos, Xpos,
+    FeatValue, GenericFeat, GenericUsage, Geographic, Group, LexicalKind, LexicalQualifier,
+    LexicalRelation, MediaURL, MorphChild, Morphology, Note, Pronunciation, Sense, SenseSet,
+    Translation, Upos, Usage, UsageChild, UsageValue, Xpos,
 };
 use serde_reflection::{
     ContainerFormat, Error as ReflectionError, Format, Named, Registry, Samples, Tracer,
@@ -157,9 +158,28 @@ fn sample_dictionary() -> Dictionary {
             bcp47: bcp47("en"),
             value: "sense translation".to_string(),
         }],
-        forms: vec![Form {
-            kind: Some(FormKind::Inflection),
+        usage: Some(sample_usage()),
+        lexical: vec![LexicalRelation {
+            kind: Some(LexicalKind::Inflection),
+            qualifier: Some(LexicalQualifier::Acronym),
             term: EntryRef::new("terms"),
+            usage: Some(sample_usage()),
+            note: Some(Note {
+                id: Some("lexical-note-id".to_string()),
+                value: "lexical note".to_string(),
+                examples: vec![Example {
+                    value: "lexical example".to_string(),
+                    translations: vec![Translation {
+                        bcp47: bcp47("en"),
+                        value: "lexical translation".to_string(),
+                    }],
+                    pronunciations: vec![Pronunciation {
+                        bcp47: bcp47("en-fonipa"),
+                        value: "lexical pronunciation".to_string(),
+                        media: vec![media_url("./lexical.mp3")],
+                    }],
+                }],
+            }),
             morphology: Some(Morphology {
                 pos: Some(Upos::Noun),
                 children: vec![MorphChild::Number(FeatValue {
@@ -194,6 +214,33 @@ fn sample_dictionary() -> Dictionary {
         name: Some("Sample Dictionary".to_string()),
         bcp47: bcp47("en"),
         entries,
+    }
+}
+
+/// Every usage-label element, so the XSD lists them all.
+fn sample_usage() -> Usage {
+    let value = |text: &str| UsageValue {
+        value_datcat: Some("http://www.lexinfo.net/ontology/3.0/lexinfo#slangRegister".to_string()),
+        value: text.to_string(),
+    };
+    Usage {
+        children: vec![
+            UsageChild::SocioCultural(value("slang")),
+            UsageChild::Domain(value("medicine")),
+            UsageChild::Temporal(value("archaic")),
+            UsageChild::Frequency(value("rare")),
+            UsageChild::Attitude(value("pejorative")),
+            UsageChild::Normativity(value("nonstandard")),
+            UsageChild::Geographic(Geographic {
+                bcp47: bcp47("en-GB"),
+                display: "British".to_string(),
+            }),
+            UsageChild::Usg(GenericUsage {
+                r#type: "custom".to_string(),
+                value_datcat: Some("https://example.org/datcat".to_string()),
+                value: "custom".to_string(),
+            }),
+        ],
     }
 }
 
@@ -255,7 +302,11 @@ fn preferred_type_order() -> &'static [&'static str] {
         "FeatValue",
         "feat",
         "morphology",
-        "form",
+        "UsageValue",
+        "geographic",
+        "usg",
+        "usage",
+        "lexical",
         "sense",
         "ety",
         "entry",
@@ -562,7 +613,10 @@ mod tests {
         assert!(schema.contains("<xs:attribute name=\"rank\" type=\"xs:unsignedInt\""));
         assert!(schema.contains("<xs:attribute name=\"lemma\" type=\"xs:string\""));
         assert!(schema.contains("<xs:element name=\"translation\" type=\"translationType\""));
-        assert!(schema.contains("<xs:element name=\"form\" type=\"formType\""));
+        assert!(schema.contains("<xs:element name=\"lexical\" type=\"lexicalType\""));
+        assert!(schema.contains("<xs:element name=\"usage\" type=\"usageType\""));
+        assert!(schema.contains("<xs:element name=\"domain\" type=\"usageValueType\"/>"));
+        assert!(schema.contains("<xs:element name=\"geographic\" type=\"geographicType\"/>"));
         assert!(schema.contains("<xs:element name=\"morphology\" type=\"morphologyType\""));
         assert!(schema.contains("<xs:element name=\"xpos\" type=\"xposType\""));
         assert!(schema.contains("<xs:element name=\"gender\" type=\"featValueType\"/>"));
@@ -602,7 +656,8 @@ mod tests {
             "morphology",
             "xpos",
             "feat",
-            "form",
+            "usage",
+            "lexical",
             "group",
             "definition",
             "note",
@@ -630,6 +685,8 @@ mod tests {
             "scheme",
             "layer",
             "k",
+            "qualifier",
+            "valueDatcat",
             "lemma",
             "kind",
             "value",

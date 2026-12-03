@@ -34,9 +34,9 @@ def test_legacy_sense_pos_is_read_as_morphology():
     assert sense.morphology.pos == "verb"
 
 
-def test_forms_carry_features():
+def test_lexical_relations_carry_features():
     sense = first_sense(
-        '<sense><form kind="inflection" term="ts"><morphology><number>Plur</number></morphology></form>'
+        '<sense><lexical kind="inflection" term="ts"><morphology><number>Plur</number></morphology></lexical>'
         '<definition value="d" /></sense>'
     )
-    assert [(f.name, f.values) for f in sense.forms[0].morphology.features] == [("Number", ["Plur"])]
+    assert [(f.name, f.values) for f in sense.lexical[0].morphology.features] == [("Number", ["Plur"])]

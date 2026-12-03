@@ -42,28 +42,45 @@ test("Form support - should handle entries with forms", async (t) => {
   const etymology = entry.etymologies[0];
   const sense = Object.values(etymology.senses)[0];
 
-  // Check the forms in the sense
-  t.is(sense.forms.length, 3);
+  // The legacy <form> element is read as <lexical> (ADR-0003)
+  t.is(sense.lexical.length, 3);
 
-  // Forms are stored properly with terms and kinds
-  t.is(sense.forms[0].term, "ran");
-  t.deepEqual(sense.forms[0].kind, {
-    name: "FormKind",
-    value: "inflection",
-    variant: "inflection",
-  });
+  t.is(sense.lexical[0].term, "ran");
+  t.is(sense.lexical[0].kind, "inflection");
 
-  t.is(sense.forms[1].term, "running");
-  // ADR-0002 moved `superlative` into morphology (Degree=Sup); the old kind is
-  // preserved verbatim as a custom value.
-  t.deepEqual(sense.forms[1].kind, {
-    name: "FormKind",
-    value: "superlative",
-    variant: "other",
-  });
+  // An old morphological kind becomes `inflection` plus the feature it named
+  t.is(sense.lexical[1].term, "running");
+  t.is(sense.lexical[1].kind, "inflection");
+  t.deepEqual(sense.lexical[1].morphology?.features, [{ name: "Degree", values: ["Sup"] }]);
 
-  t.is(sense.forms[2].term, "runs");
-  t.is(sense.forms[2].kind, undefined); // Optional kind is null when not specified
+  t.is(sense.lexical[2].term, "runs");
+  t.is(sense.lexical[2].kind, undefined); // Optional kind is null when not specified
+});
+
+test("Lexical support - should expose kind, qualifier and usage", async (t) => {
+  const xml = `
+    <dictionary>
+      <entry term="color">
+        <ety>
+          <sense>
+            <usage><domain>art</domain></usage>
+            <lexical kind="variant" term="colour">
+              <usage><geographic bcp47="en-GB">British</geographic></usage>
+            </lexical>
+            <lexical kind="abbreviation" qualifier="clipping" term="col." />
+            <definition value="A visual property" />
+          </sense>
+        </ety>
+      </entry>
+    </dictionary>
+  `;
+  const [result] = new OpenDictionary(compile(xml)).lookup("color");
+  const sense = result.entry.etymologies[0].senses[0];
+
+  t.deepEqual(sense.usage, [{ category: "domain", value: "art" }]);
+  t.is(sense.lexical[0].kind, "variant");
+  t.deepEqual(sense.lexical[0].usage, [{ category: "geographic", value: "British", bcp47: "en-GB" }]);
+  t.is(sense.lexical[1].qualifier, "clipping");
 });
 
 test("Lemma support - should handle entries with lemma references", async (t) => {

@@ -33,11 +33,11 @@ test("Morphology - legacy sense pos is read as morphology", (t) => {
   t.is(sense.morphology?.pos, "verb");
 });
 
-test("Morphology - forms carry features", (t) => {
+test("Morphology - lexical relations carry features", (t) => {
   const sense = lookup(`
     <sense>
-      <form kind="inflection" term="ts"><morphology><number>Plur</number></morphology></form>
+      <lexical kind="inflection" term="ts"><morphology><number>Plur</number></morphology></lexical>
       <definition value="d" />
     </sense>`);
-  t.deepEqual(sense.forms[0].morphology?.features, [{ name: "Number", values: ["Plur"] }]);
+  t.deepEqual(sense.lexical[0].morphology?.features, [{ name: "Number", values: ["Plur"] }]);
 });

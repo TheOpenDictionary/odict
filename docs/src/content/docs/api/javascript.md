@@ -252,11 +252,37 @@ interface Etymology {
 ```typescript
 interface Sense {
   morphology?: Morphology; // UD layer (ADR-0002)
+  usage: UsageLabel[]; // register, domain, region, … (ADR-0003)
   lemma?: string;
   definitions: Array<Definition | Group>;
   tags: string[];
   translations: Translation[];
-  forms: Form[];
+  lexical: LexicalRelation[]; // links to related entries (ADR-0003)
+}
+```
+
+### `LexicalRelation`
+
+```typescript
+interface LexicalRelation {
+  term: string;
+  kind?: string; // "inflection", "derivation", "variant", "abbreviation", …
+  qualifier?: string; // e.g. "acronym"
+  morphology?: Morphology; // the related form's features, e.g. Number=Plur
+  usage: UsageLabel[];
+  note?: Note;
+  tags: string[];
+}
+```
+
+### `UsageLabel`
+
+```typescript
+interface UsageLabel {
+  category: string; // "socioCultural", "domain", "geographic", …
+  value: string;
+  bcp47?: string; // for "geographic": the region tag
+  valueDatcat?: string; // data category URI, e.g. a LexInfo concept
 }
 ```
 
@@ -342,16 +368,6 @@ interface Token {
   script: string;
   start: number;
   end: number;
-}
-```
-
-### `EnumWrapper`
-
-```typescript
-interface EnumWrapper {
-  name: string;
-  variant: string;
-  value: string;
 }
 ```
 
