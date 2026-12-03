@@ -5,12 +5,12 @@
   <!-- Example of an entry with multiple pronunciations -->
   <entry term="hello">
     <!-- Entry-level pronunciation (British English) -->
-    <pronunciation kind="ipa" value="həˈləʊ">
+    <pronunciation bcp47="und-fonipa" value="həˈləʊ">
       <url src="./audio/hello_uk.mp3" type="audio/mpeg" description="British pronunciation" />
     </pronunciation>
 
     <!-- Entry-level pronunciation (American English) -->
-    <pronunciation kind="ipa" value="hɛˈloʊ">
+    <pronunciation bcp47="und-fonipa" value="hɛˈloʊ">
       <url src="./audio/hello_us.mp3" type="audio/mpeg" description="American pronunciation" />
     </pronunciation>
 
@@ -19,7 +19,7 @@
         <definition value="A greeting used to initiate a conversation or gain attention.">
           <example value="Hello, John! How are you today?">
             <!-- Example-level pronunciation -->
-            <pronunciation kind="ipa" value="həˈləʊ, dʒɒn! haʊ ɑː juː təˈdeɪ?">
+            <pronunciation bcp47="und-fonipa" value="həˈləʊ, dʒɒn! haʊ ɑː juː təˈdeɪ?">
               <url src="./audio/hello_john.mp3" type="audio/mpeg" />
             </pronunciation>
           </example>
@@ -30,11 +30,11 @@
 
   <!-- Example of a Chinese entry with Pinyin pronunciation -->
   <entry term="你好">
-    <pronunciation kind="pinyin" value="nǐ hǎo">
+    <pronunciation bcp47="cmn-Latn-pinyin" value="nǐ hǎo">
       <url src="./audio/nihao.mp3" type="audio/mpeg" description="Standard Mandarin pronunciation" />
     </pronunciation>
 
-    <pronunciation kind="ipa" value="ni˨˩ xɑʊ̯˧˥">
+    <pronunciation bcp47="und-fonipa" value="ni˨˩ xɑʊ̯˧˥">
       <url src="./audio/nihao_ipa.mp3" type="audio/mpeg" />
     </pronunciation>
 
@@ -42,7 +42,7 @@
       <sense pos="phr">
         <definition value="Hello; greeting used when meeting someone">
           <example value="你好，认识你很高兴。">
-            <pronunciation kind="pinyin" value="Nǐ hǎo, rènshi nǐ hěn gāoxìng." />
+            <pronunciation bcp47="cmn-Latn-pinyin" value="Nǐ hǎo, rènshi nǐ hěn gāoxìng." />
           </example>
         </definition>
       </sense>
@@ -51,18 +51,18 @@
 
   <!-- Example of a Japanese entry with multiple pronunciation systems -->
   <entry term="こんにちは">
-    <pronunciation kind="romaji" value="Kon'nichiwa">
+    <pronunciation bcp47="ja-Latn" value="Kon'nichiwa">
       <url src="./audio/konnichiwa.mp3" type="audio/mpeg" />
     </pronunciation>
 
-    <pronunciation kind="ipa" value="koɴ̩ɲit͡ɕiwa" />
+    <pronunciation bcp47="und-fonipa" value="koɴ̩ɲit͡ɕiwa" />
 
     <ety>
       <sense pos="int">
         <definition value="Hello; good afternoon; greeting used during the day">
           <example value="こんにちは、お元気ですか？">
-            <pronunciation kind="romaji" value="Kon'nichiwa, o-genki desu ka?" />
-            <pronunciation kind="hiragana" value="こんにちは、おげんきですか？" />
+            <pronunciation bcp47="ja-Latn" value="Kon'nichiwa, o-genki desu ka?" />
+            <pronunciation bcp47="ja-Hira" value="こんにちは、おげんきですか？" />
           </example>
         </definition>
       </sense>
@@ -71,11 +71,11 @@
 
   <!-- Example of using a custom pronunciation system -->
   <entry term="北京">
-    <pronunciation kind="pinyin" value="Běijīng">
+    <pronunciation bcp47="cmn-Latn-pinyin" value="Běijīng">
       <url src="./audio/beijing_pinyin.mp3" type="audio/mpeg" />
     </pronunciation>
 
-    <pronunciation kind="wadegiles" value="Pei-ching">
+    <pronunciation bcp47="cmn-Latn-wadegile" value="Pei-ching">
       <url src="./audio/beijing_wadegiles.mp3" type="audio/mpeg" description="Wade-Giles romanization" />
     </pronunciation>
 
@@ -83,7 +83,7 @@
       <sense pos="propn">
         <definition value="Beijing; the capital city of China">
           <example value="我住在北京。">
-            <pronunciation kind="pinyin" value="Wǒ zhù zài Běijīng." />
+            <pronunciation bcp47="cmn-Latn-pinyin" value="Wǒ zhù zài Běijīng." />
           </example>
         </definition>
       </sense>

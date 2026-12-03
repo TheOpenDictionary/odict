@@ -16,6 +16,7 @@ mod resolve_tests {
         let dict = Dictionary {
             id: ID::new(),
             name: None,
+            bcp47: Default::default(),
             entries: entryset! {
               Entry {
                 rank: None,
