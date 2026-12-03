@@ -25,11 +25,8 @@ test("Pronunciation support - should parse entries with pronunciations", async (
   t.is(entry.etymologies.length, 1);
   t.truthy(entry.etymologies[0].pronunciations);
   t.is(entry.etymologies[0].pronunciations.length, 1);
-  t.deepEqual(entry.etymologies[0].pronunciations[0].kind, {
-    name: "PronunciationKind",
-    value: "pinyin",
-    variant: "pinyin",
-  });
+  // legacy `kind="pinyin"` is accepted and mapped to its BCP 47 tag (ADR-0001)
+  t.is(entry.etymologies[0].pronunciations[0].bcp47, "cmn-Latn-pinyin");
   t.is(entry.etymologies[0].pronunciations[0].value, "ni hao");
   t.is(entry.etymologies[0].pronunciations[0].media.length, 1);
   t.is(entry.etymologies[0].pronunciations[0].media[0].src, "./audio.mp3");
@@ -65,11 +62,7 @@ test("Pronunciation support - should parse examples with pronunciations", async 
 
   t.truthy(example.pronunciations);
   t.is(example.pronunciations.length, 1);
-  t.deepEqual(example.pronunciations[0].kind, {
-    name: "PronunciationKind",
-    value: "ipa",
-    variant: "ipa",
-  });
+  t.is(example.pronunciations[0].bcp47, "und-fonipa");
   t.is(example.pronunciations[0].value, "ɪɡˈzæmpl ˈsɛntəns");
   t.is(example.pronunciations[0].media.length, 1);
   t.is(example.pronunciations[0].media[0].src, "./example.mp3");
@@ -106,4 +99,21 @@ test("Pronunciation support - should handle multiple pronunciations for an entry
   t.is(entry.etymologies[0].pronunciations.length, 2);
   t.is(entry.etymologies[0].pronunciations[0].value, "həˈləʊ");
   t.is(entry.etymologies[0].pronunciations[1].value, "hɛˈloʊ");
+});
+
+test("Pronunciation support - should keep BCP 47 tags canonical", async (t) => {
+  const xml = `
+    <dictionary>
+      <entry term="你好">
+        <ety>
+          <pronunciation bcp47="yue-latn-jyutping" value="nei5 hou2" />
+        </ety>
+      </entry>
+    </dictionary>
+  `;
+
+  const dict = new OpenDictionary(compile(xml));
+  const [result] = dict.lookup("你好");
+
+  t.is(result.entry.etymologies[0].pronunciations[0].bcp47, "yue-Latn-jyutping");
 });
