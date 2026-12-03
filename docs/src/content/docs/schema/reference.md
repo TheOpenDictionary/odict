@@ -42,12 +42,17 @@ elements with a minimum of `0` can be omitted.
 | --------- | -------- | -------- |
 | `id`      | `string` | No       |
 | `name`    | `string` | No       |
+| `bcp47`   | BCP 47   | No       |
 
 #### Child elements
 
 | Element             | Min | Max       |
 | ------------------- | --- | --------- |
 | [`<entry>`](#entry) | 0   | unbounded |
+
+`bcp47` is the dictionary's source language as a BCP 47 language tag (see
+[Language tags](#language-tags)). It defaults to `und` (undetermined) and is the
+fallback language of an untagged pronunciation.
 
 ---
 
@@ -261,10 +266,12 @@ Translations can be attached directly to a sense or to an example.
 
 | Attribute | Type     | Required |
 | --------- | -------- | -------- |
-| `lang`    | `string` | Yes      |
+| `bcp47`   | BCP 47   | Yes      |
 | `value`   | `string` | Yes      |
 
-Use a language code such as `en`, `fr`, or `zh-Hant` for `lang`.
+`bcp47` is the target language as a BCP 47 language tag, such as `en`, `fr`, or
+`zh-Hant` (see [Language tags](#language-tags)). The older `lang` attribute is
+still accepted as a deprecated alias.
 
 ---
 
@@ -289,7 +296,7 @@ metadata.
 
 | Attribute | Type     | Required |
 | --------- | -------- | -------- |
-| `kind`    | `string` | No       |
+| `bcp47`   | BCP 47   | No       |
 | `value`   | `string` | Yes      |
 
 #### Child elements
@@ -298,9 +305,17 @@ metadata.
 | --------------- | --- | --------- |
 | [`<url>`](#url) | 0   | unbounded |
 
-ODict recognizes `ipa`, `pinyin`, `hiragana`, `romaji`, `katakana`, `yale`,
-`jyutping`, `bopomofo`, and `hepburn` as standard `kind` values. Custom strings
-are also accepted.
+`bcp47` is a BCP 47 language tag that carries both the language and the
+notation of the pronunciation: `en-fonipa` (English IPA), `cmn-Latn-pinyin`
+(Mandarin Pinyin), `yue-Latn-jyutping` (Cantonese Jyutping), `ja-Hira` (Japanese
+hiragana). It defaults to the dictionary's `bcp47`, or `und`. See
+[Language tags](#language-tags).
+
+The older `kind` attribute is still accepted as a deprecated alias, and its
+standard values are mapped to tags: `ipa` → `und-fonipa`, `pinyin` →
+`cmn-Latn-pinyin`, `jyutping` → `yue-Latn-jyutping`, `bopomofo` → `cmn-Bopo`,
+`hiragana` → `ja-Hira`, `katakana` → `ja-Kana`, `romaji` → `ja-Latn`, `hepburn`
+→ `ja-Latn-hepburn`, `yale` → `ko-Latn-x-wd-q9ofvc`.
 
 ---
 
@@ -352,6 +367,24 @@ type.
 ```
 
 ---
+
+---
+
+## Language tags
+
+Every language-valued attribute (`<dictionary bcp47>`, `<translation bcp47>`,
+`<pronunciation bcp47>`) is a [BCP 47](https://www.rfc-editor.org/info/bcp47)
+language tag, the same tag used by HTML `lang`.
+
+- **Prefer the most specific registered subtags**: `cmn`, `yue`, or `nan`
+  rather than the `zh` macrolanguage.
+- **Notation goes in script and variant subtags**: `cmn-Latn-pinyin`,
+  `nan-Latn-pehoeji`, `und-fonipa`.
+- **Tags are stored in canonical form** with standard BCP 47 casing (`nan-Latn-TW`).
+  You can write any casing; the compiler normalizes it.
+- **Regions below the country level** use the `-u-sd-` subdivision extension
+  (`ja-u-sd-jp46`). Languoids with no ISO code use a private-use tail:
+  `-x-gl-<glottocode>` (Glottolog, preferred) or `-x-wd-<id>` (Wikidata).
 
 ## Parts of speech
 

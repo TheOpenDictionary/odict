@@ -5,7 +5,7 @@ use std::str::FromStr;
 
 use crate::{error::Error, intern::serialize_interned, serializable};
 
-use super::{entry::Entry, id::ID};
+use super::{entry::Entry, id::ID, Bcp47};
 
 pub type EntrySet = IndexSet<Entry>;
 
@@ -20,6 +20,13 @@ serializable! {
       #[rkyv(with = rkyv::with::Map<crate::intern::Intern>)]
       #[serde(skip_serializing_if = "Option::is_none")]
       pub name: Option<String>,
+
+      /// Dictionary-level source language as a BCP 47 tag (ADR-0001). Enables
+      /// multi-dictionary "search within language X" and supplies the default
+      /// tag for an untagged pronunciation. Defaults to `und`.
+      #[serde(default, rename = "@bcp47")]
+      #[serde(skip_serializing_if = "Bcp47::is_und")]
+      pub bcp47: Bcp47,
 
       #[serde(default, rename = "entry")]
       pub entries: EntrySet

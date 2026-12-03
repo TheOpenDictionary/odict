@@ -8,7 +8,6 @@ import uuid
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from theopendictionary import (
-    EnumWrapper,
     OpenDictionary,
     compile,
 )
@@ -48,9 +47,8 @@ def test_entry_with_pronunciation():
 
         pronunciation = entry.etymologies[0].pronunciations[0]
         assert pronunciation.value == "ni hao"
-        assert isinstance(pronunciation.kind, EnumWrapper)
-        assert pronunciation.kind.variant == "pinyin"
-        assert pronunciation.kind.value == "pinyin"
+        # legacy `kind="pinyin"` is accepted and mapped to its BCP 47 tag (ADR-0001)
+        assert pronunciation.bcp47 == "cmn-Latn-pinyin"
         assert len(pronunciation.media) == 1
         assert pronunciation.media[0].src == "./audio.mp3"
 
@@ -103,8 +101,7 @@ def test_example_with_pronunciation():
 
         assert len(example.pronunciations) == 1
         assert example.pronunciations[0].value == "ɪɡˈzæmpl ˈsɛntəns"
-        assert example.pronunciations[0].kind.variant == "ipa"
-        assert example.pronunciations[0].kind.value == "ipa"
+        assert example.pronunciations[0].bcp47 == "und-fonipa"
         assert len(example.pronunciations[0].media) == 1
         assert example.pronunciations[0].media[0].src == "./example.mp3"
         assert example.pronunciations[0].media[0].mime_type == "audio/mpeg"
@@ -195,7 +192,7 @@ def test_load_method_sync_wrapper():
             entry = results[0].entry
             pronunciation = entry.etymologies[0].pronunciations[0]
             assert pronunciation.value == "sɪŋk ˈræpər"
-            assert pronunciation.kind.variant == "pinyin"
+            assert pronunciation.bcp47 == "cmn-Latn-pinyin"
 
         finally:
             # Clean up
@@ -204,3 +201,18 @@ def test_load_method_sync_wrapper():
 
     # Run the async test
     asyncio.run(async_test())
+
+
+def test_bcp47_tags_are_canonical():
+    xml = """
+    <dictionary>
+      <entry term="你好">
+        <ety>
+          <pronunciation bcp47="yue-latn-jyutping" value="nei5 hou2" />
+        </ety>
+      </entry>
+    </dictionary>
+    """
+    dictionary = OpenDictionary(compile(xml))
+    pronunciation = dictionary.lookup("你好")[0].entry.etymologies[0].pronunciations[0]
+    assert pronunciation.bcp47 == "yue-Latn-jyutping"

@@ -203,11 +203,11 @@ Translations can appear on senses and examples:
 
 ```xml
 <sense pos="intj">
-  <translation lang="es" value="hola" />
-  <translation lang="fr" value="bonjour" />
+  <translation bcp47="es" value="hola" />
+  <translation bcp47="fr" value="bonjour" />
   <definition value="A greeting">
     <example value="Hello, world!">
-      <translation lang="es" value="Hola, mundo!" />
+      <translation bcp47="es" value="Hola, mundo!" />
     </example>
   </definition>
 </sense>
@@ -247,22 +247,23 @@ Definitions can have `<example>` and `<note>` children. Use notes for extra cont
 ## Pronunciations and media
 
 Pronunciations can be attached to etymologies and examples. This allows entries with distinct origins to carry different pronunciations, while
-examples can describe how a complete phrase is spoken. The `kind` attribute is optional and supports standard values such as `ipa`, `pinyin`,
-`hiragana`, and `romaji`, as well as custom strings.
+examples can describe how a complete phrase is spoken. The optional `bcp47` attribute is a BCP 47 language tag that names both the language
+and the notation, such as `en-GB-fonipa` (British English in IPA) or `cmn-Latn-pinyin` (Mandarin in Pinyin). See
+[Language tags](/schema/reference/#language-tags).
 
 ```xml
 <entry term="hello">
   <ety>
-    <pronunciation kind="ipa" value="həˈləʊ">
+    <pronunciation bcp47="en-GB-fonipa" value="həˈləʊ">
       <url src="./audio/hello_uk.mp3" type="audio/mpeg" description="British" />
     </pronunciation>
-    <pronunciation kind="ipa" value="hɛˈloʊ">
+    <pronunciation bcp47="en-US-fonipa" value="hɛˈloʊ">
       <url src="./audio/hello_us.mp3" type="audio/mpeg" description="American" />
     </pronunciation>
     <sense pos="intj">
       <definition value="A greeting">
         <example value="Hello, how are you?">
-          <pronunciation kind="ipa" value="həˈləʊ haʊ ɑː juː" />
+          <pronunciation bcp47="en-GB-fonipa" value="həˈləʊ haʊ ɑː juː" />
         </example>
       </definition>
     </sense>
@@ -274,13 +275,15 @@ examples can describe how a complete phrase is spoken. The `kind` attribute is o
 Entry-level `<media>` elements can point to images, audio, video, or other resources. Both `<media>` and the `<url>` children of pronunciations accept
 absolute HTTP(S) URLs or relative paths beginning with `./` or `/`.
 
-Pronunciation kinds are especially useful for non-Latin scripts:
+Because the tag carries the language as well as the notation, one entry can hold readings in several
+languages and notations side by side:
 
 ```xml
 <entry term="你好">
   <ety>
-    <pronunciation kind="pinyin" value="nǐ hǎo" />
-    <pronunciation kind="ipa" value="ni˨˩ xɑʊ̯˧˥" />
+    <pronunciation bcp47="cmn-Latn-pinyin" value="nǐ hǎo" />
+    <pronunciation bcp47="cmn-fonipa" value="ni˨˩ xɑʊ̯˧˥" />
+    <pronunciation bcp47="yue-Latn-jyutping" value="nei5 hou2" />
     ...
   </ety>
 </entry>

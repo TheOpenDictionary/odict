@@ -13,11 +13,11 @@ fn test_translation_in_example() {
         value: "This is an example sentence.".to_string(),
         translations: vec![
             Translation {
-                lang: "es".to_string(),
+                bcp47: odict::schema::Bcp47::parse("es").unwrap(),
                 value: "Esta es una frase de ejemplo.".to_string(),
             },
             Translation {
-                lang: "fr".to_string(),
+                bcp47: odict::schema::Bcp47::parse("fr").unwrap(),
                 value: "C'est une phrase d'exemple.".to_string(),
             },
         ],
@@ -25,12 +25,12 @@ fn test_translation_in_example() {
 
     // Test that translations are correctly stored
     assert_eq!(example.translations.len(), 2);
-    assert_eq!(example.translations[0].lang, "es");
+    assert_eq!(example.translations[0].bcp47.as_str(), "es");
     assert_eq!(
         example.translations[0].value,
         "Esta es una frase de ejemplo."
     );
-    assert_eq!(example.translations[1].lang, "fr");
+    assert_eq!(example.translations[1].bcp47.as_str(), "fr");
     assert_eq!(example.translations[1].value, "C'est une phrase d'exemple.");
 }
 
@@ -39,11 +39,11 @@ fn test_translation_in_entry() {
     // Create translations
     let translations = vec![
         Translation {
-            lang: "es".to_string(),
+            bcp47: odict::schema::Bcp47::parse("es").unwrap(),
             value: "hola".to_string(),
         },
         Translation {
-            lang: "fr".to_string(),
+            bcp47: odict::schema::Bcp47::parse("fr").unwrap(),
             value: "bonjour".to_string(),
         },
     ];
@@ -86,9 +86,9 @@ fn test_translation_in_entry() {
         .unwrap()
         .translations;
     assert_eq!(stored_translations.len(), 2);
-    assert_eq!(stored_translations[0].lang, "es");
+    assert_eq!(stored_translations[0].bcp47.as_str(), "es");
     assert_eq!(stored_translations[0].value, "hola");
-    assert_eq!(stored_translations[1].lang, "fr");
+    assert_eq!(stored_translations[1].bcp47.as_str(), "fr");
     assert_eq!(stored_translations[1].value, "bonjour");
 }
 
@@ -122,9 +122,9 @@ fn test_xml_serialization() {
 
     // Test that translations are parsed correctly
     assert_eq!(translations.len(), 2);
-    assert_eq!(translations[0].lang, "es");
+    assert_eq!(translations[0].bcp47.as_str(), "es");
     assert_eq!(translations[0].value, "hola");
-    assert_eq!(translations[1].lang, "fr");
+    assert_eq!(translations[1].bcp47.as_str(), "fr");
     assert_eq!(translations[1].value, "bonjour");
 }
 
@@ -170,9 +170,9 @@ fn test_example_with_translation() {
 
         // Test that translations are parsed correctly from examples
         assert_eq!(example.translations.len(), 2);
-        assert_eq!(example.translations[0].lang, "es");
+        assert_eq!(example.translations[0].bcp47.as_str(), "es");
         assert_eq!(example.translations[0].value, "Este es un ejemplo.");
-        assert_eq!(example.translations[1].lang, "fr");
+        assert_eq!(example.translations[1].bcp47.as_str(), "fr");
         assert_eq!(example.translations[1].value, "C'est un exemple.");
     } else {
         panic!("Could not find example in dictionary");
@@ -211,9 +211,9 @@ fn test_json_format() {
 
                 // Validate entry translations
                 assert_eq!(translations.as_array().unwrap().len(), 2);
-                assert_eq!(translations[0]["lang"], "es");
+                assert_eq!(translations[0]["bcp47"], "es");
                 assert_eq!(translations[0]["value"], "hola");
-                assert_eq!(translations[1]["lang"], "fr");
+                assert_eq!(translations[1]["bcp47"], "fr");
                 assert_eq!(translations[1]["value"], "bonjour");
             }
         }
@@ -225,9 +225,9 @@ fn test_json_format() {
                     if let Some(examples) = definitions[0]["examples"].as_array() {
                         let example_translations = &examples[0]["translations"];
 
-                        assert_eq!(example_translations[0]["lang"], "es");
+                        assert_eq!(example_translations[0]["bcp47"], "es");
                         assert_eq!(example_translations[0]["value"], "Hola, mundo!");
-                        assert_eq!(example_translations[1]["lang"], "fr");
+                        assert_eq!(example_translations[1]["bcp47"], "fr");
                         assert_eq!(example_translations[1]["value"], "Bonjour, monde!");
                     }
                 }
