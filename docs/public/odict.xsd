@@ -12,7 +12,7 @@
     <xs:choice minOccurs="0" maxOccurs="unbounded">
       <xs:element name="url" type="urlType"/>
     </xs:choice>
-    <xs:attribute name="kind" type="xs:string"/>
+    <xs:attribute name="lang" type="xs:string"/>
     <xs:attribute name="value" type="xs:string" use="required"/>
   </xs:complexType>
 

@@ -1,6 +1,6 @@
 use std::{borrow::Cow, sync::LazyLock};
 
-use console::{Style, style};
+use console::{style, Style};
 use odict::{
     Definition, DefinitionType, Entry, Error, Etymology, Example, Group, MarkdownStrategy, Note,
     Sense,

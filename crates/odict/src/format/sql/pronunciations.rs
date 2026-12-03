@@ -8,7 +8,7 @@ use super::{etymologies::Etymologies, utils::SQLBuilder};
 pub enum Pronunciations {
     Table,
     ID,
-    Kind,
+    Lang,
     Value,
     EtymologyID,
 }
@@ -34,7 +34,7 @@ pub fn create_pronunciations(builder: &mut SQLBuilder) {
                     .not_null()
                     .primary_key(),
             )
-            .col(ColumnDef::new(Pronunciations::Kind).string())
+            .col(ColumnDef::new(Pronunciations::Lang).string())
             .col(ColumnDef::new(Pronunciations::Value).string().not_null())
             .col(
                 ColumnDef::new(Pronunciations::EtymologyID)
@@ -95,13 +95,13 @@ pub fn insert_pronunciation(
             .into_table(Pronunciations::Table)
             .columns([
                 Pronunciations::ID,
-                Pronunciations::Kind,
+                Pronunciations::Lang,
                 Pronunciations::Value,
                 Pronunciations::EtymologyID,
             ])
             .values([
                 id.as_str().into(),
-                pronunciation.kind.clone().map(|k| k.to_string()).into(),
+                pronunciation.lang.as_ref().map(|l| l.to_string()).into(),
                 pronunciation.value.clone().into(),
                 etymology_id.into(),
             ])?,
