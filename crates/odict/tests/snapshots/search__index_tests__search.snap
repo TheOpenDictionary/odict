@@ -1,5 +1,5 @@
 ---
-source: lib/tests/search.rs
+source: crates/lib/tests/search.rs
 expression: result.to_json(true).unwrap()
 ---
 [
@@ -10,7 +10,6 @@ expression: result.to_json(true).unwrap()
         "description": "Latin root",
         "senses": [
           {
-            "pos": "un",
             "definitions": [
               {
                 "type": "definition",

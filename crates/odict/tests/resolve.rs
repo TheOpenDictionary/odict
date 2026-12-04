@@ -6,7 +6,7 @@ mod resolve_tests {
     use odict::{
         entryset,
         schema::{
-            Definition, DefinitionType, Dictionary, Entry, Etymology, PartOfSpeech, Sense, ID,
+            Definition, DefinitionType, Dictionary, Entry, Etymology, Morphology, Sense, Upos, ID,
         },
         senseset,
     };
@@ -16,6 +16,7 @@ mod resolve_tests {
         let dict = Dictionary {
             id: ID::new(),
             name: None,
+            bcp47: Default::default(),
             entries: entryset! {
               Entry {
                 rank: None,
@@ -28,9 +29,9 @@ mod resolve_tests {
                     description: None,
                     pronunciations: vec![],
                     senses: senseset![ Sense {
-                        pos: PartOfSpeech::N,
+                        morphology: Some(Morphology { pos: Some(Upos::Noun), ..Default::default() }),
                         lemma: None,
-                        forms: vec![],
+                        lexical: vec![], usage: None,
                         translations: vec![],
                         definitions: vec![
                         DefinitionType::Definition(

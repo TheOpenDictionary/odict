@@ -1,5 +1,5 @@
 ---
-source: lib/tests/sql.rs
+source: crates/lib/tests/sql.rs
 expression: "re.replace_all(result.unwrap().as_str(), \"\")"
 ---
 CREATE TABLE IF NOT EXISTS "dictionaries" ( "id" uuid NOT NULL PRIMARY KEY, "name" varchar );
@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS "groups" ( "id" uuid NOT NULL PRIMARY KEY, "descripti
 CREATE TABLE IF NOT EXISTS "definitions" ( "id" uuid NOT NULL PRIMARY KEY, "value" varchar NOT NULL, "index" integer NOT NULL, "sense_id" uuid, "group_id" uuid, FOREIGN KEY ("sense_id") REFERENCES "senses" ("id") ON DELETE CASCADE ON UPDATE CASCADE, FOREIGN KEY ("group_id") REFERENCES "groups" ("id") ON DELETE CASCADE ON UPDATE CASCADE );
 CREATE TABLE IF NOT EXISTS "notes" ( "id" uuid NOT NULL PRIMARY KEY, "value" varchar, "index" integer NOT NULL, "definition_id" uuid NOT NULL, FOREIGN KEY ("definition_id") REFERENCES "definitions" ("id") ON DELETE CASCADE ON UPDATE CASCADE );
 CREATE TABLE IF NOT EXISTS "examples" ( "id" uuid NOT NULL PRIMARY KEY, "value" varchar, "index" integer NOT NULL, "definition_id" uuid, "note_id" uuid, FOREIGN KEY ("definition_id") REFERENCES "definitions" ("id") ON DELETE CASCADE ON UPDATE CASCADE, FOREIGN KEY ("definition_id") REFERENCES "notes" ("id") ON DELETE CASCADE ON UPDATE CASCADE );
-CREATE TABLE IF NOT EXISTS "pronunciations" ( "id" uuid NOT NULL PRIMARY KEY, "kind" varchar, "value" varchar NOT NULL, "etymology_id" uuid NOT NULL, FOREIGN KEY ("etymology_id") REFERENCES "etymologies" ("id") ON DELETE CASCADE ON UPDATE CASCADE );
+CREATE TABLE IF NOT EXISTS "pronunciations" ( "id" uuid NOT NULL PRIMARY KEY, "bcp47" varchar NOT NULL, "value" varchar NOT NULL, "etymology_id" uuid NOT NULL, FOREIGN KEY ("etymology_id") REFERENCES "etymologies" ("id") ON DELETE CASCADE ON UPDATE CASCADE );
 CREATE TABLE IF NOT EXISTS "pronunciation_urls" ( "id" uuid NOT NULL PRIMARY KEY, "source" varchar NOT NULL, "mime_type" varchar, "pronunciation_id" uuid NOT NULL, FOREIGN KEY ("pronunciation_id") REFERENCES "pronunciations" ("id") ON DELETE CASCADE ON UPDATE CASCADE );
 INSERT INTO "dictionaries" ("id", "name") VALUES ('', 'Example Dictionary 1');
 INSERT INTO "entries" ("id", "term", "dictionary_id") VALUES ('', 'cat', '');
@@ -22,11 +22,11 @@ INSERT INTO "examples" ("id", "value", "index", "definition_id", "note_id") VALU
 INSERT INTO "examples" ("id", "value", "index", "definition_id", "note_id") VALUES ('', 'There goes a cat!', 0, '', NULL);
 INSERT INTO "entries" ("id", "term", "dictionary_id") VALUES ('', 'dog', '');
 INSERT INTO "etymologies" ("id", "description", "entry_id") VALUES ('', 'Latin root', '');
-INSERT INTO "senses" ("id", "pos", "etymology_id") VALUES ('', 'unknown', '');
+INSERT INTO "senses" ("id", "pos", "etymology_id") VALUES ('', '', '');
 INSERT INTO "definitions" ("id", "value", "index", "sense_id", "group_id") VALUES ('', 'a dog', 0, '', NULL);
 INSERT INTO "entries" ("id", "term", "dictionary_id") VALUES ('', 'poo', '');
 INSERT INTO "etymologies" ("id", "description", "entry_id") VALUES ('', 'Latin root', '');
-INSERT INTO "senses" ("id", "pos", "etymology_id") VALUES ('', 'unknown', '');
+INSERT INTO "senses" ("id", "pos", "etymology_id") VALUES ('', '', '');
 INSERT INTO "groups" ("id", "description", "index", "sense_id") VALUES ('', 'A number of verb senses', 0, '');
 INSERT INTO "entries" ("id", "term", "dictionary_id") VALUES ('', 'ran', '');
 INSERT INTO "entries" ("id", "term", "dictionary_id") VALUES ('', 'run', '');

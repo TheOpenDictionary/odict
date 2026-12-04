@@ -49,26 +49,50 @@ class TestForms(unittest.TestCase):
             # Get the first sense (they're stored in a dict by part of speech)
             sense = next(iter(etymology.senses))
 
-            # Forms are now at the Sense level
-            self.assertEqual(len(sense.forms), 3)
+            # The legacy <form> element is read as <lexical> (ADR-0003)
+            self.assertEqual(len(sense.lexical), 3)
 
-            # Forms are stored properly with terms and kinds
-            self.assertEqual(sense.forms[0].term, "ran")
-            self.assertIsNotNone(sense.forms[0].kind)
-            self.assertEqual(sense.forms[0].kind.variant, "superlative")
-            self.assertEqual(sense.forms[0].kind.value, "superlative")
+            # An old morphological kind becomes `inflection` plus the feature it named
+            self.assertEqual(sense.lexical[0].term, "ran")
+            self.assertEqual(sense.lexical[0].kind, "inflection")
+            self.assertEqual(
+                [(f.name, f.values) for f in sense.lexical[0].morphology.features],
+                [("Degree", ["Sup"])],
+            )
 
-            self.assertEqual(sense.forms[1].term, "running")
-            self.assertIsNotNone(sense.forms[1].kind)
-            self.assertEqual(sense.forms[1].kind.variant, "inflection")
-            self.assertEqual(sense.forms[1].kind.value, "inflection")
+            self.assertEqual(sense.lexical[1].term, "running")
+            self.assertEqual(sense.lexical[1].kind, "inflection")
 
-            self.assertEqual(sense.forms[2].term, "runs")
-            self.assertIsNone(sense.forms[2].kind)
+            self.assertEqual(sense.lexical[2].term, "runs")
+            self.assertIsNone(sense.lexical[2].kind)
         finally:
             # Clean up
             if os.path.exists(temp_file):
                 os.remove(temp_file)
+
+    def test_lexical_kind_qualifier_and_usage(self):
+        xml = """
+        <dictionary>
+          <entry term="color">
+            <ety>
+              <sense>
+                <usage><domain>art</domain></usage>
+                <lexical kind="variant" term="colour">
+                  <usage><geographic bcp47="en-GB">British</geographic></usage>
+                </lexical>
+                <lexical kind="abbreviation" qualifier="clipping" term="col." />
+                <definition value="A visual property" />
+              </sense>
+            </ety>
+          </entry>
+        </dictionary>
+        """
+        entry = OpenDictionary(compile(xml)).lookup("color")[0].entry
+        sense = next(iter(entry.etymologies[0].senses))
+        self.assertEqual([(u.category, u.value) for u in sense.usage], [("domain", "art")])
+        geo = sense.lexical[0].usage[0]
+        self.assertEqual((geo.category, geo.value, geo.bcp47), ("geographic", "British", "en-GB"))
+        self.assertEqual(sense.lexical[1].qualifier, "clipping")
 
 
 if __name__ == "__main__":
