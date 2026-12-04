@@ -23,7 +23,8 @@ fn main() -> odict::Result<()> {
   <dictionary name="My Dictionary">
     <entry term="hello">
       <ety>
-        <sense pos="intj">
+        <sense>
+          <morphology pos="intj" />
           <definition value="A greeting" />
         </sense>
       </ety>
@@ -52,7 +53,8 @@ xml = """
 <dictionary name="My Dictionary">
   <entry term="hello">
     <ety>
-      <sense pos="intj">
+      <sense>
+        <morphology pos="intj" />
         <definition value="A greeting" />
       </sense>
     </ety>
@@ -83,7 +85,8 @@ const xml = `
 <dictionary name="My Dictionary">
   <entry term="hello">
     <ety>
-      <sense pos="intj">
+      <sense>
+        <morphology pos="intj" />
         <definition value="A greeting" />
       </sense>
     </ety>

@@ -4,9 +4,10 @@ use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 use odict::schema::{
-    Definition, DefinitionType, Dictionary, Entry, EntryRef, EntrySet, Etymology, Example, Form,
-    FormKind, Group, MediaURL, Note, PartOfSpeech, Pronunciation, PronunciationKind, Sense,
-    SenseSet, Translation,
+    Argument, ArgumentSlot, Definition, DefinitionType, Dictionary, Entry, EntryRef, EntrySet,
+    Etymology, Example, FeatValue, Form, FormKind, GenericFeat, Group, MediaURL, MorphChild,
+    Morphology, Note, Pronunciation, PronunciationKind, RoleQualifier, Selection,
+    SelectionRestriction, Sense, SenseSet, ThematicRole, Translation, Upos, Valency, Xpos,
 };
 use serde_reflection::{
     ContainerFormat, Error as ReflectionError, Format, Named, Registry, Samples, Tracer,
@@ -116,7 +117,33 @@ fn sample_dictionary() -> Dictionary {
 
     let mut senses = SenseSet::new();
     senses.insert(Sense {
-        pos: PartOfSpeech::N,
+        morphology: Some(Morphology {
+            pos: Some(Upos::Noun),
+            children: vec![
+                MorphChild::Xpos(Xpos {
+                    scheme: Some("https://example.org/tagset".to_string()),
+                    value: "n".to_string(),
+                }),
+                MorphChild::Number(FeatValue {
+                    layer: Some("psor".to_string()),
+                    value: "Sing".to_string(),
+                }),
+            ]
+            .into_iter()
+            // Every universal feature element, so the XSD lists them all.
+            .chain(universal_features().into_iter().map(|feature| {
+                feature(FeatValue {
+                    layer: Some("layer".to_string()),
+                    value: "Value".to_string(),
+                })
+            }))
+            .chain([MorphChild::Feat(GenericFeat {
+                name: "Erg".to_string(),
+                layer: Some("psor".to_string()),
+                value: "Yes".to_string(),
+            })])
+            .collect(),
+        }),
         lemma: Some(EntryRef::new("lemma")),
         definitions: vec![
             DefinitionType::Group(Group {
@@ -132,9 +159,23 @@ fn sample_dictionary() -> Dictionary {
             value: "sense translation".to_string(),
         }],
         forms: vec![Form {
-            kind: Some(FormKind::Plural),
+            kind: Some(FormKind::Inflection),
             term: EntryRef::new("terms"),
+            morphology: Some(Morphology {
+                pos: Some(Upos::Noun),
+                children: vec![MorphChild::Number(FeatValue {
+                    layer: Some("layer".to_string()),
+                    value: "Plur".to_string(),
+                })],
+            }),
             tags: vec!["plural".to_string()],
+        }],
+        valency: vec![Valency {
+            arguments: vec![
+                ArgumentSlot::Subject(sample_argument(Some("role"))),
+                ArgumentSlot::Object(sample_argument(Some("role"))),
+                ArgumentSlot::Arg(sample_argument(Some("complement"))),
+            ],
         }],
     });
 
@@ -163,6 +204,50 @@ fn sample_dictionary() -> Dictionary {
     }
 }
 
+fn universal_features() -> [fn(FeatValue) -> MorphChild; 24] {
+    [
+        MorphChild::PronType,
+        MorphChild::NumType,
+        MorphChild::Poss,
+        MorphChild::Reflex,
+        MorphChild::Foreign,
+        MorphChild::Abbr,
+        MorphChild::Typo,
+        MorphChild::Gender,
+        MorphChild::Animacy,
+        MorphChild::NounClass,
+        MorphChild::Number,
+        MorphChild::Case,
+        MorphChild::Definite,
+        MorphChild::Degree,
+        MorphChild::VerbForm,
+        MorphChild::Mood,
+        MorphChild::Tense,
+        MorphChild::Aspect,
+        MorphChild::Voice,
+        MorphChild::Evident,
+        MorphChild::Polarity,
+        MorphChild::Person,
+        MorphChild::Polite,
+        MorphChild::Clusivity,
+    ]
+}
+
+fn sample_argument(role: Option<&str>) -> Argument {
+    Argument {
+        role: role.map(str::to_string),
+        qualifier: Some(RoleQualifier::Indirect),
+        case: Some("Dat".to_string()),
+        adposition: Some(EntryRef::new("on")),
+        clause: Some("Inf".to_string()),
+        thematic: Some(ThematicRole::Recipient),
+        optional: true,
+        selection: vec![SelectionRestriction {
+            value: Selection::Human,
+        }],
+    }
+}
+
 fn media_url(src: &str) -> MediaURL {
     MediaURL {
         src: src.to_string(),
@@ -184,7 +269,14 @@ fn preferred_type_order() -> &'static [&'static str] {
         "note",
         "Definition",
         "group",
+        "xpos",
+        "FeatValue",
+        "feat",
+        "morphology",
         "form",
+        "selection",
+        "Argument",
+        "valency",
         "sense",
         "ety",
         "entry",
@@ -213,6 +305,22 @@ fn write_complex_type(
         "  <xs:complexType name=\"{}\">",
         xsd_type_name(name)
     );
+
+    // Text content plus attributes (e.g. `<number layer="psor">Sing</number>`).
+    if child_fields.len() == 1 && child_fields[0].name == "$text" {
+        output.push_str("    <xs:simpleContent>\n");
+        output.push_str("      <xs:extension base=\"xs:string\">\n");
+        for field in fields.iter().filter(|field| is_attribute(field)) {
+            let mut attribute = String::new();
+            write_attribute(&mut attribute, name, field, registry)?;
+            output.push_str("    ");
+            output.push_str(&attribute);
+        }
+        output.push_str("      </xs:extension>\n");
+        output.push_str("    </xs:simpleContent>\n");
+        output.push_str("  </xs:complexType>\n\n");
+        return Ok(());
+    }
 
     if !child_fields.is_empty() && child_fields.iter().all(|field| is_repeated(&field.value)) {
         output.push_str("    <xs:choice minOccurs=\"0\" maxOccurs=\"unbounded\">\n");
@@ -366,7 +474,7 @@ fn is_required_attribute(parent_name: &str, field: &Named<Format>) -> bool {
 fn is_defaulted_attribute(parent_name: &str, field_name: &str) -> bool {
     matches!(
         (parent_name, field_name),
-        ("Dictionary" | "dictionary", "@id") | ("Sense" | "sense", "@pos")
+        ("Dictionary" | "dictionary", "@id")
     )
 }
 
@@ -475,6 +583,12 @@ mod tests {
         assert!(schema.contains("<xs:attribute name=\"lemma\" type=\"xs:string\""));
         assert!(schema.contains("<xs:element name=\"translation\" type=\"translationType\""));
         assert!(schema.contains("<xs:element name=\"form\" type=\"formType\""));
+        assert!(schema.contains("<xs:element name=\"valency\" type=\"valencyType\""));
+        assert!(schema.contains("<xs:element name=\"object\" type=\"argumentType\"/>"));
+        assert!(schema.contains("<xs:element name=\"morphology\" type=\"morphologyType\""));
+        assert!(schema.contains("<xs:element name=\"xpos\" type=\"xposType\""));
+        assert!(schema.contains("<xs:element name=\"gender\" type=\"featValueType\"/>"));
+        assert!(schema.contains("<xs:element name=\"feat\" type=\"featType\"/>"));
         assert!(schema.contains("<xs:attribute name=\"id\" type=\"xs:string\"/>"));
         assert!(schema.contains("<xs:attribute name=\"pos\" type=\"xs:string\"/>"));
         assert!(
@@ -507,7 +621,11 @@ mod tests {
             "entry",
             "ety",
             "sense",
+            "morphology",
+            "xpos",
+            "feat",
             "form",
+            "valency",
             "group",
             "definition",
             "note",
@@ -532,7 +650,16 @@ mod tests {
             "rank",
             "description",
             "pos",
+            "scheme",
+            "layer",
+            "k",
             "lemma",
+            "role",
+            "case",
+            "adposition",
+            "clause",
+            "thematic",
+            "optional",
             "kind",
             "value",
             "lang",

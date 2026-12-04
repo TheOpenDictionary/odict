@@ -9,6 +9,7 @@ mod index;
 mod load;
 mod lookup;
 mod media_url;
+mod morphology;
 mod note;
 mod pronunciation;
 mod save;
@@ -18,6 +19,7 @@ mod split;
 mod token;
 mod tokenize;
 mod translation;
+mod valency;
 
 pub use entry::*;
 pub use enums::*;

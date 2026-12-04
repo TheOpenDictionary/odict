@@ -15,6 +15,7 @@ mod save;
 
 mod lookup;
 mod media_url;
+mod morphology;
 mod note;
 mod pronunciation;
 mod search;
@@ -23,6 +24,7 @@ mod split;
 mod token;
 mod tokenize;
 mod translation;
+mod valency;
 
 #[cfg(feature = "node")]
 pub use load::*;

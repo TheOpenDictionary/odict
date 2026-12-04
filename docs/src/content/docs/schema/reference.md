@@ -12,6 +12,9 @@ dictionary
     │   ├── pronunciation
     │   │   └── url
     │   └── sense
+    │       ├── morphology
+    │       │   ├── xpos …
+    │       │   └── <feature> … / feat …
     │       ├── group
     │       │   └── definition …
     │       ├── definition
@@ -22,7 +25,10 @@ dictionary
     │       │       └── example …
     │       ├── tag …
     │       ├── translation …
+    │       ├── valency
+    │       │   └── subject / object / arg …
     │       └── form
+    │           ├── morphology …
     │           └── tag …
     └── media …
 ```
@@ -99,8 +105,11 @@ not prescribe whether larger or smaller numbers are more important.
 
 | Attribute | Type     | Required |
 | --------- | -------- | -------- |
-| `pos`     | `string` | No       |
 | `lemma`   | `string` | No       |
+
+A sense's part of speech and grammatical features live in its
+[`<morphology>`](#morphology) child. The older `pos` attribute is still accepted
+as a deprecated alias for `<morphology pos="…">`.
 
 The `lemma` attribute identifies the headword that is the canonical form for this
 sense. Its value should match the `term` of another `<entry>`.
@@ -112,10 +121,12 @@ while the noun sense is already its own lemma:
 ```xml
 <entry term="saw">
   <ety>
-    <sense pos="v" lemma="see">
+    <sense lemma="see">
+      <morphology pos="verb"><tense>Past</tense></morphology>
       <definition value="The past tense of see" />
     </sense>
-    <sense pos="n">
+    <sense>
+      <morphology pos="noun" />
       <definition value="A tool with a toothed blade" />
     </sense>
   </ety>
@@ -123,8 +134,11 @@ while the noun sense is already its own lemma:
 
 <entry term="see">
   <ety>
-    <sense pos="v">
-      <form kind="past-tense" term="saw" />
+    <sense>
+      <morphology pos="verb" />
+      <form kind="inflection" term="saw">
+        <morphology><tense>Past</tense></morphology>
+      </form>
       <definition value="To perceive with the eyes" />
     </sense>
   </ety>
@@ -140,11 +154,13 @@ describe the relationship in the other direction.
 
 | Element                         | Min | Max       |
 | ------------------------------- | --- | --------- |
+| [`<morphology>`](#morphology)   | 0   | 1         |
 | [`<group>`](#group)             | 0   | unbounded |
 | [`<definition>`](#definition)   | 0   | unbounded |
 | [`<tag>`](#tag)                 | 0   | unbounded |
 | [`<translation>`](#translation) | 0   | unbounded |
 | [`<form>`](#form)               | 0   | unbounded |
+| [`<valency>`](#valency)         | 0   | unbounded |
 
 ---
 
@@ -162,25 +178,151 @@ conjugations, plurals, comparatives, and superlatives.
 
 #### Child elements
 
-| Element         | Min | Max       |
-| --------------- | --- | --------- |
-| [`<tag>`](#tag) | 0   | unbounded |
+| Element                       | Min | Max       |
+| ----------------------------- | --- | --------- |
+| [`<morphology>`](#morphology) | 0   | 1         |
+| [`<tag>`](#tag)               | 0   | unbounded |
 
-ODict recognizes `conjugation`, `inflection`, `plural`, `singular`,
-`comparative`, and `superlative` as standard `kind` values. Custom strings are
-also accepted.
+ODict recognizes `conjugation` and `inflection` as standard `kind` values.
+Custom strings are also accepted. Which form it is (plural, past tense,
+comparative, …) belongs in the form's own `<morphology>` features rather than
+in `kind`.
 
 ```xml
-<sense pos="v">
-  <form kind="conjugation" term="ran">
-    <tag>past-tense</tag>
+<sense>
+  <morphology pos="verb" />
+  <form kind="inflection" term="ran">
+    <morphology><tense>Past</tense></morphology>
   </form>
-  <form kind="conjugation" term="running">
-    <tag>present-participle</tag>
+  <form kind="inflection" term="running">
+    <morphology><verbform>Part</verbform><tense>Pres</tense></morphology>
   </form>
   <definition value="To move swiftly on foot" />
 </sense>
 ```
+
+---
+
+### `<valency>`
+
+A valency pattern: which arguments the sense governs and how each is marked
+(case, adposition, or clause type), modeled on the lemon synsem module. Repeat
+`<valency>` for a sense with several patterns.
+
+#### Child elements
+
+| Element     | Min | Max       |
+| ----------- | --- | --------- |
+| `<subject>` | 0   | unbounded |
+| `<object>`  | 0   | unbounded |
+| `<arg>`     | 0   | unbounded |
+
+Each argument element takes the same attributes and an optional list of
+`<selection>` children (selectional restrictions such as `human`, `animate`,
+`concrete`, `location`, `abstract`, `time`, `organization`).
+
+| Attribute    | Type                              | Required |
+| ------------ | --------------------------------- | -------- |
+| `role`       | `string` (on `<arg>`)             | No       |
+| `qualifier`  | `direct`, `indirect`, or custom   | No       |
+| `case`       | UD `Case` value (`Dat`, `Acc`, …) | No       |
+| `adposition` | entry term                        | No       |
+| `clause`     | `string` (`Inf`, `Fin`, …)        | No       |
+| `thematic`   | `string` (`agent`, `recipient`, …)| No       |
+| `optional`   | `boolean`                         | No       |
+
+```xml
+<sense>
+  <morphology pos="verb" />
+  <definition value="to help" />
+  <valency>
+    <object case="Dat"><selection>human</selection></object>
+  </valency>
+</sense>
+<sense>
+  <morphology pos="verb" />
+  <definition value="to rely" />
+  <valency><arg role="oblique" adposition="on" /></valency>
+</sense>
+```
+
+---
+
+### `<morphology>`
+
+The grammatical layer of a sense or form, modeled on
+[Universal Dependencies](https://universaldependencies.org/) (UD).
+
+#### Attributes
+
+| Attribute | Type                                | Required |
+| --------- | ----------------------------------- | -------- |
+| `pos`     | [UPOS](#parts-of-speech) | No       |
+
+#### Child elements
+
+| Element                       | Min | Max       |
+| ----------------------------- | --- | --------- |
+| [`<xpos>`](#xpos)             | 0   | unbounded |
+| [UD feature](#ud-features)    | 0   | unbounded |
+| [`<feat>`](#feat)             | 0   | unbounded |
+
+```xml
+<morphology pos="noun">
+  <xpos scheme="https://www.edrdg.org/jmdict">n</xpos>
+  <gender>Fem</gender>
+  <number>Sing</number>
+  <number layer="psor">Plur</number>
+  <feat k="Erg">Yes</feat>
+</morphology>
+```
+
+A repeated feature element adds a value (`<case>Acc</case><case>Dat</case>`
+is `Case=Acc,Dat`).
+
+---
+
+### `<xpos>`
+
+A language-specific part of speech. The text is the tag and `scheme` is a URI
+naming the tagset that defines it. A sense can carry tags from several tagsets.
+
+| Attribute | Type  | Required |
+| --------- | ----- | -------- |
+| `scheme`  | URI   | No       |
+
+---
+
+### UD features
+
+Each universal UD feature is a child element named after the feature in lower
+case, with the UD value as text: `<prontype>`, `<numtype>`, `<poss>`,
+`<reflex>`, `<foreign>`, `<abbr>`, `<typo>`, `<gender>`, `<animacy>`,
+`<nounclass>`, `<number>`, `<case>`, `<definite>`, `<degree>`, `<verbform>`,
+`<mood>`, `<tense>`, `<aspect>`, `<voice>`, `<evident>`, `<polarity>`,
+`<person>`, `<polite>`, `<clusivity>`. Values follow the
+[UD feature inventory](https://universaldependencies.org/u/feat/index.html)
+(`Masc`, `Plur`, `Acc`, …).
+
+| Attribute | Type     | Required |
+| --------- | -------- | -------- |
+| `layer`   | `string` | No       |
+
+`layer` selects a layered feature, such as `Number[psor]` (the possessor's
+number).
+
+---
+
+### `<feat>`
+
+A language-specific feature that isn't one of the universal ones.
+
+| Attribute | Type     | Required |
+| --------- | -------- | -------- |
+| `k`       | `string` | Yes      |
+| `layer`   | `string` | No       |
+
+`<feat k="Erg">Yes</feat>` is the feature `Erg=Yes`.
 
 ---
 
@@ -275,7 +417,8 @@ for grammatical features, register, dialect, usage, or other source-specific
 metadata.
 
 ```xml
-<sense pos="n">
+<sense>
+  <morphology pos="noun" />
   <tag>informal</tag>
   <definition value="A person, especially a man" />
 </sense>
@@ -339,7 +482,8 @@ type.
 ```xml
 <entry term="cat">
   <ety>
-    <sense pos="n">
+    <sense>
+      <morphology pos="noun" />
       <definition value="A small domesticated mammal" />
     </sense>
   </ety>
@@ -355,130 +499,24 @@ type.
 
 ## Parts of speech
 
-The `pos` attribute on `<sense>` accepts the following values. You can also pass any custom string, which will be treated as a custom part of speech.
+`<morphology pos>` takes a Universal Dependencies universal part of speech (UPOS):
 
-### Universal
+| UPOS    | Meaning                   | UPOS    | Meaning                   |
+| ------- | ------------------------- | ------- | ------------------------- |
+| `adj`   | adjective                 | `num`   | numeral                   |
+| `adp`   | adposition                | `part`  | particle                  |
+| `adv`   | adverb                    | `pron`  | pronoun                   |
+| `aux`   | auxiliary                 | `propn` | proper noun               |
+| `cconj` | coordinating conjunction  | `punct` | punctuation               |
+| `det`   | determiner                | `sconj` | subordinating conjunction |
+| `intj`  | interjection              | `sym`   | symbol                    |
+| `noun`  | noun                      | `verb`  | verb                      |
+|         |                           | `x`     | other                     |
 
-| Code       | Label                     |
-| ---------- | ------------------------- |
-| `art`      | article                   |
-| `abv`      | abbreviation              |
-| `adf`      | adfix                     |
-| `adj`      | adjective                 |
-| `phr_adj`  | adjective phrase          |
-| `adv`      | adverb                    |
-| `phr_adv`  | adverbial phrase          |
-| `aff`      | affix                     |
-| `aux`      | auxiliary                 |
-| `aux_adj`  | auxiliary adjective       |
-| `aux_v`    | auxiliary verb            |
-| `chr`      | character                 |
-| `cf`       | circumfix                 |
-| `cls`      | classifier                |
-| `conj`     | conjunction               |
-| `conj_c`   | coordinating conjunction  |
-| `contr`    | contraction               |
-| `cop`      | copula                    |
-| `ctr`      | counter                   |
-| `det`      | determiner                |
-| `expr`     | expression                |
-| `inf`      | infix                     |
-| `intf`     | interfix                  |
-| `intj`     | interjection              |
-| `vi`       | intransitive verb         |
-| `name`     | name                      |
-| `n`        | noun                      |
-| `num`      | numeric                   |
-| `part`     | particle                  |
-| `phr`      | phrase                    |
-| `postp`    | postposition              |
-| `pref`     | prefix                    |
-| `prep`     | preposition               |
-| `phr_prep` | prepositional phrase      |
-| `pron`     | pronoun                   |
-| `propn`    | proper noun               |
-| `prov`     | proverb                   |
-| `punc`     | punctuation               |
-| `conj_s`   | subordinating conjunction |
-| `suff`     | suffix                    |
-| `sym`      | symbol                    |
-| `vt`       | transitive verb           |
-| `un`       | unknown                   |
-| `v`        | verb                      |
-
-### Japanese-specific
-
-| Code        | Label                                                                   |
-| ----------- | ----------------------------------------------------------------------- |
-| `adj_pn`    | pre-noun adjectival (rentaishi)                                         |
-| `adj_kari`  | 'kari' adjective (archaic)                                              |
-| `adj_ku`    | 'ku' adjective (archaic)                                                |
-| `adj_nari`  | archaic/formal form of na-adjective                                     |
-| `adj_na`    | adjectival nouns or quasi-adjectives (keiyodoshi)                       |
-| `adj_shiku` | 'shiku' adjective (archaic)                                             |
-| `adj_t`     | 'taru' adjective                                                        |
-| `adj_ix`    | adjective (keiyoushi) - yoi/ii class                                    |
-| `n_adv`     | adverbial noun (fukushitekimeishi)                                      |
-| `adv_to`    | adverb taking the 'to' particle                                         |
-| `adj_no`    | nouns which may take the genitive case particle 'no'                    |
-| `n_pref`    | noun, used as a prefix                                                  |
-| `n_suf`     | noun, used as a suffix                                                  |
-| `nt`        | noun (temporal) (jisoumeishi)                                           |
-| `adj_f`     | noun or verb acting prenominally                                        |
-| `v5b`       | Godan verb with 'bu' ending                                             |
-| `v5g`       | Godan verb with 'gu' ending                                             |
-| `v5k`       | Godan verb with 'ku' ending                                             |
-| `v5m`       | Godan verb with 'mu' ending                                             |
-| `v5n`       | Godan verb with 'nu' ending                                             |
-| `v5r`       | Godan verb with 'ru' ending                                             |
-| `v5r_i`     | Godan verb with 'ru' ending (irregular verb)                            |
-| `v5aru`     | Godan verb - -aru special class                                         |
-| `v5k_s`     | Godan verb - Iku/Yuku special class                                     |
-| `v5s`       | Godan verb with 'su' ending                                             |
-| `v5t`       | Godan verb with 'tsu' ending                                            |
-| `v5u`       | Godan verb with 'u' ending                                              |
-| `v5uru`     | Godan verb - Uru old class verb (old form of Eru)                       |
-| `v5u_s`     | Godan verb with 'u' ending (special class)                              |
-| `v1`        | Ichidan verb                                                            |
-| `v1s`       | Ichidan verb - kureru special class                                     |
-| `vz`        | Ichidan verb - zuru verb (alternative form of -jiru verbs)              |
-| `vk`        | Kuru verb - special class                                               |
-| `v2b_s`     | Nidan verb (lower class) with 'bu' ending (archaic)                     |
-| `v2b_k`     | Nidan verb (upper class) with 'bu' ending (archaic)                     |
-| `v2d_s`     | Nidan verb (lower class) with 'dzu' ending (archaic)                    |
-| `v2d_k`     | Nidan verb (upper class) with 'dzu' ending (archaic)                    |
-| `v2g_s`     | Nidan verb (lower class) with 'gu' ending (archaic)                     |
-| `v2g_k`     | Nidan verb (upper class) with 'gu' ending (archaic)                     |
-| `v2h_s`     | Nidan verb (lower class) with 'hu/fu' ending (archaic)                  |
-| `v2h_k`     | Nidan verb (upper class) with 'hu/fu' ending (archaic)                  |
-| `v2k_s`     | Nidan verb (lower class) with 'ku' ending (archaic)                     |
-| `v2k_k`     | Nidan verb (upper class) with 'ku' ending (archaic)                     |
-| `v2m_s`     | Nidan verb (lower class) with 'mu' ending (archaic)                     |
-| `v2m_k`     | Nidan verb (upper class) with 'mu' ending (archaic)                     |
-| `v2n_s`     | Nidan verb (lower class) with 'nu' ending (archaic)                     |
-| `v2r_s`     | Nidan verb (lower class) with 'ru' ending (archaic)                     |
-| `v2r_k`     | Nidan verb (upper class) with 'ru' ending (archaic)                     |
-| `v2s_s`     | Nidan verb (lower class) with 'su' ending (archaic)                     |
-| `v2t_s`     | Nidan verb (lower class) with 'tsu' ending (archaic)                    |
-| `v2t_k`     | Nidan verb (upper class) with 'tsu' ending (archaic)                    |
-| `v2a_s`     | Nidan verb with 'u' ending (archaic)                                    |
-| `v2w_s`     | Nidan verb (lower class) with 'u' ending and 'we' conjugation (archaic) |
-| `v2y_s`     | Nidan verb (lower class) with 'yu' ending (archaic)                     |
-| `v2y_k`     | Nidan verb (upper class) with 'yu' ending (archaic)                     |
-| `v2z_s`     | Nidan verb (lower class) with 'zu' ending (archaic)                     |
-| `vn`        | irregular nu verb                                                       |
-| `vr`        | irregular ru verb, plain form ends with -ri                             |
-| `vs_c`      | su verb - precursor to the modern suru                                  |
-| `vs`        | noun or participle which takes the aux. verb suru                       |
-| `vs_i`      | suru verb - included                                                    |
-| `vs_s`      | suru verb - special class                                               |
-| `v_unspec`  | verb unspecified                                                        |
-| `v4b`       | Yodan verb with 'bu' ending (archaic)                                   |
-| `v4g`       | Yodan verb with 'gu' ending (archaic)                                   |
-| `v4h`       | Yodan verb with 'hu/fu' ending (archaic)                                |
-| `v4k`       | Yodan verb with 'ku' ending (archaic)                                   |
-| `v4m`       | Yodan verb with 'mu' ending (archaic)                                   |
-| `v4n`       | Yodan verb with 'nu' ending (archaic)                                   |
-| `v4r`       | Yodan verb with 'ru' ending (archaic)                                   |
-| `v4s`       | Yodan verb with 'su' ending (archaic)                                   |
-| `v4t`       | Yodan verb with 'tsu' ending (archaic)                                  |
+These are UD's UPOS tags, written in lower case like other ODict attribute
+values. Input is forgiving: matching is case-insensitive (`NOUN` works), and
+common short and long spellings (`n`, `v`, `adjective`, `prep`, …) are accepted. A more specific or
+language-specific category goes in [`<xpos>`](#xpos). A value from ODict's older
+part-of-speech list that has no UPOS equivalent (for example `adj_pn`) is read as
+`X` and kept as an `<xpos>` in the
+`https://odict.org/schemes/morphology/legacy/v2` scheme.

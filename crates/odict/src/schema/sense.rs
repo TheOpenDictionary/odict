@@ -1,13 +1,11 @@
-use std::borrow::Borrow;
 use std::hash::Hash;
 
 use rkyv::with::{AsBox, MapNiche};
 
-use crate::schema::{Form, Translation};
+use crate::schema::{Form, Translation, Valency};
 use crate::serializable;
 
-use super::ArchivedPartOfSpeech;
-use super::{pos::PartOfSpeech, Definition, EntryRef, Group};
+use super::{Definition, EntryRef, Group, Morphology, Upos};
 
 /// Creates a `SenseSet` from a list of elements.
 ///
@@ -50,10 +48,14 @@ serializable! {
 
 serializable! {
   #[derive(Default)]
-  #[serde(rename = "sense")]
+  #[serde(rename = "sense", from = "super::legacy::SenseInput")]
   pub struct Sense {
-    #[serde(rename = "@pos", default)]
-    pub pos: PartOfSpeech,
+    /// The UD morphology layer (ADR-0002): UPOS + xpos + features. Replaces the
+    /// former `@pos` enum (UPOS now lives in `morphology.pos`).
+    #[serde(default, rename = "morphology")]
+    #[rkyv(with = MapNiche<AsBox>)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub morphology: Option<Morphology>,
 
     #[serde(rename = "@lemma")]
     #[rkyv(with = MapNiche<AsBox>)]
@@ -75,29 +77,39 @@ serializable! {
     #[serde(default, rename = "form")]
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub forms: Vec<Form>,
+
+    /// Syntactic valency (ADR-0007): the argument patterns a predicate governs.
+    #[serde(default, rename = "valency")]
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub valency: Vec<Valency>,
   }
+}
+
+impl Sense {
+    /// The sense's UPOS (ADR-0002), or `None` when no `<morphology pos="…">` was
+    /// declared. This is the sense's identity within an etymology's `SenseSet`.
+    pub fn upos(&self) -> Option<Upos> {
+        self.morphology.as_ref().and_then(|m| m.pos)
+    }
+
+    /// The UPOS as a display string (empty when no POS is declared) — for
+    /// human-facing output (markdown, pretty-print, SQL column).
+    pub fn pos_label(&self) -> String {
+        self.upos().map(|p| p.to_string()).unwrap_or_default()
+    }
 }
 
 impl Hash for Sense {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.pos.hash(state);
+        self.upos().hash(state);
     }
 }
 
 impl Hash for ArchivedSense {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
-        self.pos.hash(state);
-    }
-}
-
-impl Borrow<PartOfSpeech> for Sense {
-    fn borrow(&self) -> &PartOfSpeech {
-        &self.pos
-    }
-}
-
-impl Borrow<ArchivedPartOfSpeech> for ArchivedSense {
-    fn borrow(&self) -> &ArchivedPartOfSpeech {
-        &self.pos
+        self.morphology
+            .as_ref()
+            .and_then(|m| m.pos.as_ref())
+            .hash(state);
     }
 }

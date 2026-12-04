@@ -1,7 +1,7 @@
 use internal::ToEnumWrapper;
 use pyo3::prelude::*;
 
-use super::enums::EnumWrapper;
+use super::{enums::EnumWrapper, morphology::Morphology};
 
 /// An inflected or alternate form of a word.
 ///
@@ -18,6 +18,10 @@ pub struct Form {
     #[pyo3(get, set)]
     pub kind: Option<EnumWrapper>,
 
+    /// The form's UD features (ADR-0002), e.g. `Number=Plur`, or `None`.
+    #[pyo3(get)]
+    pub morphology: Option<Morphology>,
+
     /// Tags for categorizing this form.
     #[pyo3(get)]
     pub tags: Vec<String>,
@@ -28,6 +32,7 @@ impl From<odict::schema::Form> for Form {
         Self {
             term: form.term.to_string(),
             kind: form.kind.map(|k| k.to_enum_wrapper().into()),
+            morphology: form.morphology.map(Into::into),
             tags: form.tags,
         }
     }

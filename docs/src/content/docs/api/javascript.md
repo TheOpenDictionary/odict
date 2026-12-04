@@ -251,12 +251,40 @@ interface Etymology {
 
 ```typescript
 interface Sense {
-  pos: EnumWrapper;
+  morphology?: Morphology; // UD layer (ADR-0002)
   lemma?: string;
   definitions: Array<Definition | Group>;
   tags: string[];
   translations: Translation[];
   forms: Form[];
+  valency: Valency[]; // governed arguments (ADR-0007)
+}
+```
+
+### `Valency`
+
+```typescript
+interface Valency {
+  arguments: {
+    role: string; // "subject", "object", or an <arg> role
+    qualifier?: string;
+    case?: string; // UD Case value, e.g. "Dat"
+    adposition?: string;
+    clause?: string;
+    thematic?: string;
+    optional: boolean;
+    selection: string[]; // e.g. ["human"]
+  }[];
+}
+```
+
+### `Morphology`
+
+```typescript
+interface Morphology {
+  pos?: string; // UD universal part of speech, e.g. "noun"
+  xpos: { scheme?: string; value: string }[]; // language-specific tags
+  features: { name: string; layer?: string; values: string[] }[]; // e.g. Number=Plur
 }
 ```
 
