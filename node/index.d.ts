@@ -25,6 +25,26 @@ export declare class OpenDictionary {
   tokenize(text: string, options?: TokenizeOptions | undefined | null): Array<Token>;
 }
 
+/** One governed argument of a valency pattern (ADR-0007). */
+export interface Argument {
+  /** `subject`, `object`, or the role of a generic `arg` (e.g. `complement`). */
+  role: string;
+  /** A sub-type of the role, e.g. `direct` or `indirect`. */
+  qualifier?: string;
+  /** The governed case as a UD `Case` value, e.g. `Dat`. */
+  case?: string;
+  /** The governed adposition (an entry reference), e.g. `on`. */
+  adposition?: string;
+  /** The governed clause type, e.g. `Inf`. */
+  clause?: string;
+  /** The argument's thematic role, e.g. `recipient`. */
+  thematic?: string;
+  /** Whether the argument may be omitted. */
+  optional: boolean;
+  /** Selectional restrictions, e.g. `human`. */
+  selection: Array<string>;
+}
+
 export declare function compile(xml: string): Buffer;
 
 export interface CompressOptions {
@@ -160,6 +180,8 @@ export interface Sense {
   tags: Array<string>;
   translations: Array<Translation>;
   forms: Array<Form>;
+  /** Valency patterns (ADR-0007): governed arguments and their marking. */
+  valency: Array<Valency>;
 }
 
 export interface SplitOptions {
@@ -187,6 +209,11 @@ export interface TokenizeOptions {
 export interface Translation {
   lang: string;
   value: string;
+}
+
+/** A valency pattern (ADR-0007): the arguments a sense governs and how they are marked. */
+export interface Valency {
+  arguments: Array<Argument>;
 }
 
 /** A language-specific part of speech (ADR-0002 `<xpos>`) and the tagset that defines it. */

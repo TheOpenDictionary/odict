@@ -11,7 +11,9 @@
 
 use serde::Deserialize;
 
-use super::{DefinitionType, EntryRef, Form, MorphChild, Morphology, Sense, Translation, Upos, Valency, Xpos};
+use super::{
+    DefinitionType, EntryRef, Form, MorphChild, Morphology, Sense, Translation, Upos, Valency, Xpos,
+};
 
 /// The `xpos` scheme for values of the removed 117-variant `PartOfSpeech` enum
 /// (ADR-0002, "the migrated legacy enum at `…/legacy/v2`").

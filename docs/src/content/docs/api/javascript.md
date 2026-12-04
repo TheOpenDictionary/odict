@@ -257,6 +257,24 @@ interface Sense {
   tags: string[];
   translations: Translation[];
   forms: Form[];
+  valency: Valency[]; // governed arguments (ADR-0007)
+}
+```
+
+### `Valency`
+
+```typescript
+interface Valency {
+  arguments: {
+    role: string; // "subject", "object", or an <arg> role
+    qualifier?: string;
+    case?: string; // UD Case value, e.g. "Dat"
+    adposition?: string;
+    clause?: string;
+    thematic?: string;
+    optional: boolean;
+    selection: string[]; // e.g. ["human"]
+  }[];
 }
 ```
 

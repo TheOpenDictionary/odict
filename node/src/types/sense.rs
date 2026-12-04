@@ -4,7 +4,7 @@ use odict::schema::DefinitionType;
 
 use super::{
     definition::Definition, form::Form, group::Group, morphology::Morphology,
-    translation::Translation,
+    translation::Translation, valency::Valency,
 };
 
 #[napi(object)]
@@ -16,6 +16,8 @@ pub struct Sense {
     pub tags: Vec<String>,
     pub translations: Vec<Translation>,
     pub forms: Vec<Form>,
+    /// Valency patterns (ADR-0007): governed arguments and their marking.
+    pub valency: Vec<Valency>,
 }
 
 impl From<odict::schema::Sense> for Sense {
@@ -34,6 +36,7 @@ impl From<odict::schema::Sense> for Sense {
             tags: sense.tags,
             translations: sense.translations.into_iter().map(|t| t.into()).collect(),
             forms: sense.forms.into_iter().map(|f| f.into()).collect(),
+            valency: sense.valency.into_iter().map(Into::into).collect(),
         }
     }
 }

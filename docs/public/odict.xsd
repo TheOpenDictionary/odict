@@ -120,6 +120,34 @@
     <xs:attribute name="term" type="xs:string" use="required"/>
   </xs:complexType>
 
+  <xs:complexType name="selectionType">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="argumentType">
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="selection" type="selectionType"/>
+    </xs:choice>
+    <xs:attribute name="role" type="xs:string"/>
+    <xs:attribute name="qualifier" type="xs:string"/>
+    <xs:attribute name="case" type="xs:string"/>
+    <xs:attribute name="adposition" type="xs:string"/>
+    <xs:attribute name="clause" type="xs:string"/>
+    <xs:attribute name="thematic" type="xs:string"/>
+    <xs:attribute name="optional" type="xs:boolean" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="valencyType">
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="subject" type="argumentType"/>
+      <xs:element name="object" type="argumentType"/>
+      <xs:element name="arg" type="argumentType"/>
+    </xs:choice>
+  </xs:complexType>
+
   <xs:complexType name="senseType">
     <xs:sequence>
       <xs:element name="morphology" type="morphologyType" minOccurs="0" maxOccurs="1"/>
@@ -130,6 +158,7 @@
       <xs:element name="tag" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
       <xs:element name="translation" type="translationType" minOccurs="0" maxOccurs="unbounded"/>
       <xs:element name="form" type="formType" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="valency" type="valencyType" minOccurs="0" maxOccurs="unbounded"/>
     </xs:sequence>
     <xs:attribute name="lemma" type="xs:string"/>
   </xs:complexType>

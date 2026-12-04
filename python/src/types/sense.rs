@@ -4,7 +4,7 @@ use pyo3::prelude::*;
 
 use super::{
     definition::Definition, form::Form, group::Group, morphology::Morphology,
-    translation::Translation,
+    translation::Translation, valency::Valency,
 };
 
 /// A word sense — a specific meaning grouped by part of speech.
@@ -34,6 +34,9 @@ pub struct Sense {
     /// Inflected forms of the word under this sense.
     #[pyo3(get)]
     pub forms: Vec<Form>,
+    /// Valency patterns (ADR-0007): governed arguments and their marking.
+    #[pyo3(get)]
+    pub valency: Vec<Valency>,
 }
 
 impl From<odict::schema::Sense> for Sense {
@@ -52,6 +55,7 @@ impl From<odict::schema::Sense> for Sense {
             tags: sense.tags,
             translations: sense.translations.into_iter().map(|t| t.into()).collect(),
             forms: sense.forms.into_iter().map(|f| f.into()).collect(),
+            valency: sense.valency.into_iter().map(Into::into).collect(),
         }
     }
 }

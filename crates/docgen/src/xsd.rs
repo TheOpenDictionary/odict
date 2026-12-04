@@ -4,9 +4,10 @@ use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 use odict::schema::{
-    Definition, DefinitionType, Dictionary, Entry, EntryRef, EntrySet, Etymology, Example,
-    FeatValue, Form, FormKind, GenericFeat, Group, MediaURL, MorphChild, Morphology, Note,
-    Pronunciation, PronunciationKind, Sense, SenseSet, Translation, Upos, Xpos,
+    Argument, ArgumentSlot, Definition, DefinitionType, Dictionary, Entry, EntryRef, EntrySet,
+    Etymology, Example, FeatValue, Form, FormKind, GenericFeat, Group, MediaURL, MorphChild,
+    Morphology, Note, Pronunciation, PronunciationKind, RoleQualifier, Selection,
+    SelectionRestriction, Sense, SenseSet, ThematicRole, Translation, Upos, Valency, Xpos,
 };
 use serde_reflection::{
     ContainerFormat, Error as ReflectionError, Format, Named, Registry, Samples, Tracer,
@@ -169,6 +170,13 @@ fn sample_dictionary() -> Dictionary {
             }),
             tags: vec!["plural".to_string()],
         }],
+        valency: vec![Valency {
+            arguments: vec![
+                ArgumentSlot::Subject(sample_argument(Some("role"))),
+                ArgumentSlot::Object(sample_argument(Some("role"))),
+                ArgumentSlot::Arg(sample_argument(Some("complement"))),
+            ],
+        }],
     });
 
     let mut entries = EntrySet::new();
@@ -225,6 +233,21 @@ fn universal_features() -> [fn(FeatValue) -> MorphChild; 24] {
     ]
 }
 
+fn sample_argument(role: Option<&str>) -> Argument {
+    Argument {
+        role: role.map(str::to_string),
+        qualifier: Some(RoleQualifier::Indirect),
+        case: Some("Dat".to_string()),
+        adposition: Some(EntryRef::new("on")),
+        clause: Some("Inf".to_string()),
+        thematic: Some(ThematicRole::Recipient),
+        optional: true,
+        selection: vec![SelectionRestriction {
+            value: Selection::Human,
+        }],
+    }
+}
+
 fn media_url(src: &str) -> MediaURL {
     MediaURL {
         src: src.to_string(),
@@ -251,6 +274,9 @@ fn preferred_type_order() -> &'static [&'static str] {
         "feat",
         "morphology",
         "form",
+        "selection",
+        "Argument",
+        "valency",
         "sense",
         "ety",
         "entry",
@@ -557,6 +583,8 @@ mod tests {
         assert!(schema.contains("<xs:attribute name=\"lemma\" type=\"xs:string\""));
         assert!(schema.contains("<xs:element name=\"translation\" type=\"translationType\""));
         assert!(schema.contains("<xs:element name=\"form\" type=\"formType\""));
+        assert!(schema.contains("<xs:element name=\"valency\" type=\"valencyType\""));
+        assert!(schema.contains("<xs:element name=\"object\" type=\"argumentType\"/>"));
         assert!(schema.contains("<xs:element name=\"morphology\" type=\"morphologyType\""));
         assert!(schema.contains("<xs:element name=\"xpos\" type=\"xposType\""));
         assert!(schema.contains("<xs:element name=\"gender\" type=\"featValueType\"/>"));
@@ -597,6 +625,7 @@ mod tests {
             "xpos",
             "feat",
             "form",
+            "valency",
             "group",
             "definition",
             "note",
@@ -625,6 +654,12 @@ mod tests {
             "layer",
             "k",
             "lemma",
+            "role",
+            "case",
+            "adposition",
+            "clause",
+            "thematic",
+            "optional",
             "kind",
             "value",
             "lang",

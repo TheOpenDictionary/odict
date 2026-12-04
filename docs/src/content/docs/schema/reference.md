@@ -25,6 +25,8 @@ dictionary
     │       │       └── example …
     │       ├── tag …
     │       ├── translation …
+    │       ├── valency
+    │       │   └── subject / object / arg …
     │       └── form
     │           ├── morphology …
     │           └── tag …
@@ -158,6 +160,7 @@ describe the relationship in the other direction.
 | [`<tag>`](#tag)                 | 0   | unbounded |
 | [`<translation>`](#translation) | 0   | unbounded |
 | [`<form>`](#form)               | 0   | unbounded |
+| [`<valency>`](#valency)         | 0   | unbounded |
 
 ---
 
@@ -195,6 +198,51 @@ in `kind`.
     <morphology><verbform>Part</verbform><tense>Pres</tense></morphology>
   </form>
   <definition value="To move swiftly on foot" />
+</sense>
+```
+
+---
+
+### `<valency>`
+
+A valency pattern: which arguments the sense governs and how each is marked
+(case, adposition, or clause type), modeled on the lemon synsem module. Repeat
+`<valency>` for a sense with several patterns.
+
+#### Child elements
+
+| Element     | Min | Max       |
+| ----------- | --- | --------- |
+| `<subject>` | 0   | unbounded |
+| `<object>`  | 0   | unbounded |
+| `<arg>`     | 0   | unbounded |
+
+Each argument element takes the same attributes and an optional list of
+`<selection>` children (selectional restrictions such as `human`, `animate`,
+`concrete`, `location`, `abstract`, `time`, `organization`).
+
+| Attribute    | Type                              | Required |
+| ------------ | --------------------------------- | -------- |
+| `role`       | `string` (on `<arg>`)             | No       |
+| `qualifier`  | `direct`, `indirect`, or custom   | No       |
+| `case`       | UD `Case` value (`Dat`, `Acc`, …) | No       |
+| `adposition` | entry term                        | No       |
+| `clause`     | `string` (`Inf`, `Fin`, …)        | No       |
+| `thematic`   | `string` (`agent`, `recipient`, …)| No       |
+| `optional`   | `boolean`                         | No       |
+
+```xml
+<sense>
+  <morphology pos="verb" />
+  <definition value="to help" />
+  <valency>
+    <object case="Dat"><selection>human</selection></object>
+  </valency>
+</sense>
+<sense>
+  <morphology pos="verb" />
+  <definition value="to rely" />
+  <valency><arg role="oblique" adposition="on" /></valency>
 </sense>
 ```
 

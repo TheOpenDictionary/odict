@@ -227,7 +227,10 @@ mod tests {
         let v: Valency = from_str(xml).unwrap();
         match &v.arguments[0] {
             ArgumentSlot::Object(a) => {
-                assert_eq!(a.selections(), vec![&Selection::Human, &Selection::Concrete]);
+                assert_eq!(
+                    a.selections(),
+                    vec![&Selection::Human, &Selection::Concrete]
+                );
             }
             other => panic!("expected object, got {other:?}"),
         }
@@ -276,7 +279,10 @@ mod tests {
         let v: Valency = from_str(xml).unwrap();
         match &v.arguments[0] {
             ArgumentSlot::Object(a) => {
-                assert_eq!(a.selections(), vec![&Selection::Other("vehicle".to_string())]);
+                assert_eq!(
+                    a.selections(),
+                    vec![&Selection::Other("vehicle".to_string())]
+                );
             }
             other => panic!("expected object, got {other:?}"),
         }
