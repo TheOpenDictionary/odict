@@ -1,20 +1,18 @@
 use pyo3::prelude::*;
 
-use super::enums::EnumWrapper;
 use super::media_url::MediaURL;
-
-use internal::ToEnumWrapper;
 
 /// A pronunciation entry for a word or etymology.
 ///
-/// Represents how a word is pronounced in a given notation system
-/// (e.g. IPA, Pinyin), with optional audio media.
+/// Represents how a word is pronounced, labelled by a BCP 47 tag that names
+/// both the language and the notation (e.g. `cmn-Latn-pinyin`, `en-fonipa`),
+/// with optional audio media.
 #[pyclass(from_py_object)]
 #[derive(Clone, Debug)]
 pub struct Pronunciation {
-    /// The pronunciation system (e.g. IPA, Pinyin), or `None`.
+    /// The BCP 47 tag carrying language and notation (e.g. `"cmn-Latn-pinyin"`).
     #[pyo3(get)]
-    pub kind: Option<EnumWrapper>,
+    pub bcp47: String,
 
     /// The pronunciation notation string.
     #[pyo3(get)]
@@ -28,7 +26,7 @@ pub struct Pronunciation {
 impl From<odict::schema::Pronunciation> for Pronunciation {
     fn from(p: odict::schema::Pronunciation) -> Self {
         Self {
-            kind: p.kind.map(|k| k.to_enum_wrapper().into()),
+            bcp47: p.bcp47.to_string(),
             value: p.value,
             media: p.media.into_iter().map(|m| m.into()).collect(),
         }

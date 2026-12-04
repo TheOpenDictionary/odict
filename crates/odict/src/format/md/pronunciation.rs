@@ -5,22 +5,12 @@ pub fn write_pronunciation(
     pronunciation: &Pronunciation,
     _entry: &Entry, // Prefix with underscore to indicate intentional non-use
 ) -> crate::Result<()> {
-    if let Some(ref kind) = pronunciation.kind {
-        // Use the kind_str method to get the proper display string (including custom kinds)
-        let kind_str = kind.to_string();
-
-        // Capitalize the first letter for display
-        let kind_display = kind_str
-            .chars()
-            .next()
-            .map(|c| c.to_uppercase().collect::<String>() + &kind_str[1..])
-            .unwrap_or_else(|| kind_str.to_string());
-
-        let pron_text = format!("*{}:* {}", kind_display, pronunciation.value);
-
-        lines.push(pron_text);
-    } else {
+    // Show the BCP 47 tag as the label, unless it's the undetermined default.
+    let tag = pronunciation.bcp47.as_str();
+    if tag.is_empty() || tag == crate::schema::UND {
         lines.push(pronunciation.value.to_string());
+    } else {
+        lines.push(format!("*{}:* {}", tag, pronunciation.value));
     }
 
     // Add URLs as markdown links if they exist

@@ -243,7 +243,24 @@ interface Etymology {
   id?: string;
   pronunciations: Pronunciation[];
   description?: string;
+  stratum?: string; // import layer URI (ADR-0005)
+  etymons: EtymologicalRelation[]; // where the word came from (ADR-0005)
+  descendants: EtymologicalRelation[]; // words that came from it (ADR-0005)
   senses: Sense[];
+}
+```
+
+### `EtymologicalRelation`
+
+```typescript
+interface EtymologicalRelation {
+  kind?: string; // "inheritance", "borrowing", "cognate", "calque", "doublet", …
+  qualifier?: string; // e.g. "learned"
+  bcp47: string; // the other word's language
+  term: string;
+  valueDatcat?: string;
+  transliterations: { bcp47: string; value: string }[];
+  translations: Translation[];
 }
 ```
 
@@ -305,7 +322,7 @@ interface Note {
 
 ```typescript
 interface Pronunciation {
-  kind?: EnumWrapper;
+  bcp47: string; // BCP 47 tag: language + notation, e.g. "cmn-Latn-pinyin"
   value: string;
   media: MediaUrl[];
 }

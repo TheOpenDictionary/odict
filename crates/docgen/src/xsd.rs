@@ -4,9 +4,9 @@ use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 use odict::schema::{
-    Definition, DefinitionType, Dictionary, Entry, EntryRef, EntrySet, Etymology, Example, Form,
-    FormKind, Group, MediaURL, Note, PartOfSpeech, Pronunciation, PronunciationKind, Sense,
-    SenseSet, Translation,
+    Bcp47, Definition, DefinitionType, Descendant, Dictionary, Entry, EntryRef, EntrySet,
+    Etymology, Etymon, EtymonKind, EtymonQualifier, Example, Form, FormKind, Group, MediaURL, Note,
+    PartOfSpeech, Pronunciation, Sense, SenseSet, Translation, Transliteration,
 };
 use serde_reflection::{
     ContainerFormat, Error as ReflectionError, Format, Named, Registry, Samples, Tracer,
@@ -87,11 +87,11 @@ fn sample_dictionary() -> Dictionary {
         examples: vec![Example {
             value: "example".to_string(),
             translations: vec![Translation {
-                lang: "en".to_string(),
+                bcp47: bcp47("en"),
                 value: "translation".to_string(),
             }],
             pronunciations: vec![Pronunciation {
-                kind: Some(PronunciationKind::IPA),
+                bcp47: bcp47("en-fonipa"),
                 value: "pronunciation".to_string(),
                 media: vec![media_url("./example.mp3")],
             }],
@@ -100,11 +100,11 @@ fn sample_dictionary() -> Dictionary {
             examples: vec![Example {
                 value: "note example".to_string(),
                 translations: vec![Translation {
-                    lang: "en".to_string(),
+                    bcp47: bcp47("en"),
                     value: "note translation".to_string(),
                 }],
                 pronunciations: vec![Pronunciation {
-                    kind: Some(PronunciationKind::IPA),
+                    bcp47: bcp47("en-fonipa"),
                     value: "note pronunciation".to_string(),
                     media: vec![media_url("./note.mp3")],
                 }],
@@ -128,7 +128,7 @@ fn sample_dictionary() -> Dictionary {
         ],
         tags: vec!["tag".to_string()],
         translations: vec![Translation {
-            lang: "en".to_string(),
+            bcp47: bcp47("en"),
             value: "sense translation".to_string(),
         }],
         forms: vec![Form {
@@ -145,12 +145,43 @@ fn sample_dictionary() -> Dictionary {
         etymologies: vec![Etymology {
             id: Some("ety-id".to_string()),
             pronunciations: vec![Pronunciation {
-                kind: Some(PronunciationKind::IPA),
+                bcp47: bcp47("en-fonipa"),
                 value: "ety pronunciation".to_string(),
                 media: vec![media_url("./ety.mp3")],
             }],
             senses,
             description: Some("etymology".to_string()),
+            stratum: Some("https://odict.org/strata/sino-xenic".to_string()),
+            etymons: vec![Etymon {
+                kind: Some(EtymonKind::Borrowing),
+                qualifier: Some(EtymonQualifier::Learned),
+                bcp47: bcp47("fa-Arab"),
+                term: "تاجیک".to_string(),
+                value_datcat: Some("https://odict.org/etymology/borrowing".to_string()),
+                transliterations: vec![Transliteration {
+                    bcp47: bcp47("fa-Latn"),
+                    value: "tājīk".to_string(),
+                }],
+                translations: vec![Translation {
+                    bcp47: bcp47("en"),
+                    value: "non-Turk".to_string(),
+                }],
+            }],
+            descendants: vec![Descendant {
+                kind: Some(EtymonKind::Borrowing),
+                qualifier: Some(EtymonQualifier::Learned),
+                bcp47: bcp47("ru"),
+                term: "таджик".to_string(),
+                value_datcat: Some("https://odict.org/etymology/borrowing".to_string()),
+                transliterations: vec![Transliteration {
+                    bcp47: bcp47("ru-Latn"),
+                    value: "tadžik".to_string(),
+                }],
+                translations: vec![Translation {
+                    bcp47: bcp47("en"),
+                    value: "Tajik".to_string(),
+                }],
+            }],
         }],
         media: vec![media_url("./media.png")],
         rank: Some(1),
@@ -159,8 +190,13 @@ fn sample_dictionary() -> Dictionary {
     Dictionary {
         id: Default::default(),
         name: Some("Sample Dictionary".to_string()),
+        bcp47: bcp47("en"),
         entries,
     }
+}
+
+fn bcp47(tag: &str) -> Bcp47 {
+    Bcp47::parse(tag).expect("valid sample BCP 47 tag")
 }
 
 fn media_url(src: &str) -> MediaURL {
@@ -186,6 +222,9 @@ fn preferred_type_order() -> &'static [&'static str] {
         "group",
         "form",
         "sense",
+        "transliteration",
+        "etymon",
+        "descendant",
         "ety",
         "entry",
         "dictionary",
@@ -366,7 +405,9 @@ fn is_required_attribute(parent_name: &str, field: &Named<Format>) -> bool {
 fn is_defaulted_attribute(parent_name: &str, field_name: &str) -> bool {
     matches!(
         (parent_name, field_name),
-        ("Dictionary" | "dictionary", "@id") | ("Sense" | "sense", "@pos")
+        ("Dictionary" | "dictionary", "@id" | "@bcp47")
+            | ("Pronunciation" | "pronunciation", "@bcp47")
+            | ("Sense" | "sense", "@pos")
     )
 }
 
@@ -462,6 +503,8 @@ mod tests {
 
         assert!(schema.contains("<xs:element name=\"entry\" type=\"entryType\""));
         assert!(schema.contains("<xs:element name=\"ety\" type=\"etyType\""));
+        assert!(schema.contains("<xs:element name=\"etymon\" type=\"etymonType\""));
+        assert!(schema.contains("<xs:element name=\"descendant\" type=\"descendantType\""));
         assert!(schema.contains("<xs:element name=\"pronunciation\" type=\"pronunciationType\""));
         assert!(schema.contains("<xs:element name=\"media\" type=\"urlType\""));
         assert!(schema.contains("<xs:element name=\"sense\" type=\"senseType\""));
@@ -484,7 +527,7 @@ mod tests {
             schema.contains("<xs:attribute name=\"src\" type=\"xs:string\" use=\"required\"/>")
         );
         assert!(
-            schema.contains("<xs:attribute name=\"lang\" type=\"xs:string\" use=\"required\"/>")
+            schema.contains("<xs:attribute name=\"bcp47\" type=\"xs:string\" use=\"required\"/>")
         );
     }
 
@@ -506,6 +549,9 @@ mod tests {
             "dictionary",
             "entry",
             "ety",
+            "etymon",
+            "descendant",
+            "transliteration",
             "sense",
             "form",
             "group",
@@ -531,11 +577,12 @@ mod tests {
             "see",
             "rank",
             "description",
+            "stratum",
             "pos",
             "lemma",
             "kind",
             "value",
-            "lang",
+            "bcp47",
             "src",
             "type",
         ] {
