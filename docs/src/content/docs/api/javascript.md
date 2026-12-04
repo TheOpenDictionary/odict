@@ -305,7 +305,7 @@ interface Note {
 
 ```typescript
 interface Pronunciation {
-  kind?: EnumWrapper;
+  bcp47: string; // BCP 47 tag: language + notation, e.g. "cmn-Latn-pinyin"
   value: string;
   media: MediaUrl[];
 }

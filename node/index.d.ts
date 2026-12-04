@@ -112,7 +112,8 @@ export interface Note {
 }
 
 export interface Pronunciation {
-  kind?: EnumWrapper;
+  /** BCP 47 tag carrying language and notation (ADR-0001), e.g. `cmn-Latn-pinyin`. */
+  bcp47: string;
   value: string;
   media: Array<MediaUrl>;
 }
@@ -166,6 +167,7 @@ export interface TokenizeOptions {
 }
 
 export interface Translation {
-  lang: string;
+  /** Target language as a BCP 47 tag (ADR-0001). */
+  bcp47: string;
   value: string;
 }
