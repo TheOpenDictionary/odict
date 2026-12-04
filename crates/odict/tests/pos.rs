@@ -1,118 +1,79 @@
 #[cfg(test)]
 mod pos_tests {
-
     use std::str::FromStr;
 
-    use insta::assert_snapshot;
     use odict::{
         format::xml::ToXML,
-        schema::{Dictionary, Entry, EnumIdentifier, Etymology, PartOfSpeech, Sense},
-        senseset,
+        schema::{Dictionary, Morphology, Upos},
     };
 
-    #[test]
-    fn test_id() {
-        assert_eq!(PartOfSpeech::AdjKari.id(), "adj_kari");
-        assert_eq!(PartOfSpeech::Other("custom".into()).to_string(), "custom");
+    /// Parse a one-sense dictionary and return that sense's morphology.
+    fn morphology_of(xml: &str) -> Morphology {
+        let dict = Dictionary::from_str(xml).unwrap();
+        dict.entries.get("dog").unwrap().etymologies[0]
+            .senses
+            .iter()
+            .next()
+            .unwrap()
+            .morphology
+            .clone()
+            .expect("sense has morphology")
     }
 
     #[test]
-    fn test_display() {
-        assert_eq!(
-            format!("{}", PartOfSpeech::AdjKari),
-            "'kari' adjective (archaic)"
+    fn parses_upos_from_morphology() {
+        let m = morphology_of(
+            r#"<dictionary><entry term="dog"><ety><sense><morphology pos="noun"/></sense></ety></entry></dictionary>"#,
         );
-        assert_eq!(PartOfSpeech::Other("custom".into()).to_string(), "custom");
+        assert_eq!(m.pos, Some(Upos::Noun));
     }
 
     #[test]
-    fn test_se_custom() {
-        let mut dict = Dictionary {
-            id: "2ee2a1ae-f7ff-4590-ba2d-de857ba7857f".try_into().unwrap(),
-            ..Dictionary::default()
-        };
-
-        dict.entries.insert(Entry {
-            term: "dog".into(),
-            etymologies: vec![Etymology {
-                description: None,
-                senses: senseset![Sense {
-                    pos: PartOfSpeech::Other("cusTom".into()),
-                    ..Sense::default()
-                }],
-                ..Etymology::default()
-            }],
-            ..Entry::default()
-        });
-
-        assert_snapshot!(dict.to_xml(true).unwrap());
+    fn legacy_pos_short_code_migrates_to_upos() {
+        // The forgiving-input layer maps odict's legacy short codes to UPOS.
+        let m = morphology_of(
+            r#"<dictionary><entry term="dog"><ety><sense><morphology pos="v"/></sense></ety></entry></dictionary>"#,
+        );
+        assert_eq!(m.pos, Some(Upos::Verb));
     }
 
     #[test]
-    fn test_de_custom() {
-        let xml = "
-          <dictionary>
-            <entry term=\"dog\">
-              <ety>
-                <sense pos=\"custom\" />
-              </ety>
-            </entry>
-          </dictionary>
-        ";
+    fn unknown_pos_folds_to_x_not_rejected() {
+        let m = morphology_of(
+            r#"<dictionary><entry term="dog"><ety><sense><morphology pos="frobnicate"/></sense></ety></entry></dictionary>"#,
+        );
+        assert_eq!(m.pos, Some(Upos::X));
+    }
 
+    #[test]
+    fn xpos_and_features_round_trip_through_xml() {
+        let xml = r#"<dictionary>
+          <entry term="dog">
+            <ety>
+              <sense>
+                <morphology pos="verb">
+                  <xpos scheme="https://www.edrdg.org/jmdict">v5b</xpos>
+                  <gender>Masc</gender>
+                  <case>Acc</case>
+                  <case>Dat</case>
+                </morphology>
+              </sense>
+            </ety>
+          </entry>
+        </dictionary>"#;
+
+        let m = morphology_of(xml);
+        assert_eq!(m.pos, Some(Upos::Verb));
+        assert_eq!(m.xpos().len(), 1);
+        assert_eq!(m.xpos()[0].value, "v5b");
+        assert!(m.has_feature("Gender", "Masc"));
+        assert_eq!(m.to_conllu_feats(), "Case=Acc,Dat|Gender=Masc");
+
+        // The morphology container survives a serialize round-trip.
         let dict = Dictionary::from_str(xml).unwrap();
-
-        let expected = PartOfSpeech::Other("custom".into());
-
-        let sense = dict.entries.get("dog").unwrap().etymologies[0]
-            .senses
-            .get(&expected);
-
-        assert!(sense.is_some());
-        assert_eq!(sense.unwrap().pos, expected);
-    }
-
-    #[test]
-    fn test_se() {
-        let mut dict = Dictionary {
-            id: "2ee2a1ae-f7ff-4590-ba2d-de857ba7857f".try_into().unwrap(),
-            ..Dictionary::default()
-        };
-
-        dict.entries.insert(Entry {
-            term: "dog".into(),
-            etymologies: vec![Etymology {
-                senses: senseset![Sense {
-                    pos: PartOfSpeech::AdjKari,
-                    ..Sense::default()
-                }],
-                ..Etymology::default()
-            }],
-            ..Entry::default()
-        });
-
-        assert_snapshot!(dict.to_xml(true).unwrap());
-    }
-
-    #[test]
-    fn test_de() {
-        let xml = "
-          <dictionary>
-            <entry term=\"dog\">
-              <ety>
-                <sense pos=\"adj_kari\" />
-              </ety>
-            </entry>
-          </dictionary>
-        ";
-
-        let dict = Dictionary::from_str(xml).unwrap();
-
-        let sense = dict.entries.get("dog").unwrap().etymologies[0]
-            .senses
-            .get(&PartOfSpeech::AdjKari);
-
-        assert!(sense.is_some());
-        assert_eq!(sense.unwrap().pos, PartOfSpeech::AdjKari);
+        let serialized = dict.to_xml(false).unwrap();
+        assert!(serialized.contains("<morphology pos=\"verb\">"));
+        assert!(serialized.contains("v5b"));
+        assert!(serialized.contains("<gender>Masc</gender>"));
     }
 }

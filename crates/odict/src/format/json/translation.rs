@@ -6,6 +6,6 @@ use serde::Serialize;
 #[derive(Serialize, PartialEq, Eq, StructuralConvert)]
 #[convert(from(Translation))]
 pub struct TranslationJSON {
-    pub lang: String,
+    pub bcp47: String,
     pub value: String,
 }

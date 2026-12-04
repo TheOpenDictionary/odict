@@ -251,12 +251,61 @@ interface Etymology {
 
 ```typescript
 interface Sense {
-  pos: EnumWrapper;
+  morphology?: Morphology; // UD layer (ADR-0002)
+  usage: UsageLabel[]; // register, domain, region, … (ADR-0003)
   lemma?: string;
   definitions: Array<Definition | Group>;
   tags: string[];
   translations: Translation[];
-  forms: Form[];
+  lexical: LexicalRelation[]; // links to related entries (ADR-0003)
+  semantic: SenseRelation[]; // meaning relations (ADR-0004)
+}
+```
+
+### `LexicalRelation`
+
+```typescript
+interface LexicalRelation {
+  term: string;
+  kind?: string; // "inflection", "derivation", "variant", "abbreviation", …
+  qualifier?: string; // e.g. "acronym"
+  morphology?: Morphology; // the related form's features, e.g. Number=Plur
+  usage: UsageLabel[];
+  note?: Note;
+  tags: string[];
+}
+```
+
+### `SenseRelation`
+
+```typescript
+interface SenseRelation {
+  term: string;
+  kind?: string; // "synonym", "antonym", "hypernym", …; absent = related term
+  qualifier?: string; // e.g. "approximate"
+  valueDatcat?: string;
+  usage: UsageLabel[]; // where the relation holds
+}
+```
+
+### `UsageLabel`
+
+```typescript
+interface UsageLabel {
+  category: string; // "socioCultural", "domain", "geographic", …
+  value: string;
+  bcp47?: string; // for "geographic": the region tag
+  valueDatcat?: string; // data category URI, e.g. a LexInfo concept
+}
+```
+
+### `Morphology`
+
+```typescript
+interface Morphology {
+  pos?: string; // UD universal part of speech, e.g. "noun"
+  xpos: { scheme?: string; value: string }[]; // language-specific tags
+  features: { name: string; layer?: string; values: string[] }[]; // e.g. Number=Plur
 }
 ```
 
@@ -305,7 +354,7 @@ interface Note {
 
 ```typescript
 interface Pronunciation {
-  kind?: EnumWrapper;
+  bcp47: string; // BCP 47 tag: language + notation, e.g. "cmn-Latn-pinyin"
   value: string;
   media: MediaUrl[];
 }
@@ -332,16 +381,6 @@ interface Token {
   script: string;
   start: number;
   end: number;
-}
-```
-
-### `EnumWrapper`
-
-```typescript
-interface EnumWrapper {
-  name: string;
-  variant: string;
-  value: string;
 }
 ```
 

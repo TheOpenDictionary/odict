@@ -12,12 +12,12 @@
     <xs:choice minOccurs="0" maxOccurs="unbounded">
       <xs:element name="url" type="urlType"/>
     </xs:choice>
-    <xs:attribute name="kind" type="xs:string"/>
+    <xs:attribute name="bcp47" type="xs:string"/>
     <xs:attribute name="value" type="xs:string" use="required"/>
   </xs:complexType>
 
   <xs:complexType name="translationType">
-    <xs:attribute name="lang" type="xs:string" use="required"/>
+    <xs:attribute name="bcp47" type="xs:string" use="required"/>
     <xs:attribute name="value" type="xs:string" use="required"/>
   </xs:complexType>
 
@@ -54,23 +54,136 @@
     <xs:attribute name="description" type="xs:string" use="required"/>
   </xs:complexType>
 
-  <xs:complexType name="formType">
+  <xs:complexType name="xposType">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="scheme" type="xs:string"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="featValueType">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="layer" type="xs:string"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="featType">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="k" type="xs:string" use="required"/>
+        <xs:attribute name="layer" type="xs:string"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="morphologyType">
     <xs:choice minOccurs="0" maxOccurs="unbounded">
-      <xs:element name="tag" type="xs:string"/>
+      <xs:element name="xpos" type="xposType"/>
+      <xs:element name="prontype" type="featValueType"/>
+      <xs:element name="numtype" type="featValueType"/>
+      <xs:element name="poss" type="featValueType"/>
+      <xs:element name="reflex" type="featValueType"/>
+      <xs:element name="foreign" type="featValueType"/>
+      <xs:element name="abbr" type="featValueType"/>
+      <xs:element name="typo" type="featValueType"/>
+      <xs:element name="gender" type="featValueType"/>
+      <xs:element name="animacy" type="featValueType"/>
+      <xs:element name="nounclass" type="featValueType"/>
+      <xs:element name="number" type="featValueType"/>
+      <xs:element name="case" type="featValueType"/>
+      <xs:element name="definite" type="featValueType"/>
+      <xs:element name="degree" type="featValueType"/>
+      <xs:element name="verbform" type="featValueType"/>
+      <xs:element name="mood" type="featValueType"/>
+      <xs:element name="tense" type="featValueType"/>
+      <xs:element name="aspect" type="featValueType"/>
+      <xs:element name="voice" type="featValueType"/>
+      <xs:element name="evident" type="featValueType"/>
+      <xs:element name="polarity" type="featValueType"/>
+      <xs:element name="person" type="featValueType"/>
+      <xs:element name="polite" type="featValueType"/>
+      <xs:element name="clusivity" type="featValueType"/>
+      <xs:element name="feat" type="featType"/>
     </xs:choice>
+    <xs:attribute name="pos" type="xs:string"/>
+  </xs:complexType>
+
+  <xs:complexType name="usageValueType">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="valueDatcat" type="xs:string"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="geographicType">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="bcp47" type="xs:string" use="required"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="usgType">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="type" type="xs:string" use="required"/>
+        <xs:attribute name="valueDatcat" type="xs:string"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="usageType">
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="socioCultural" type="usageValueType"/>
+      <xs:element name="domain" type="usageValueType"/>
+      <xs:element name="temporal" type="usageValueType"/>
+      <xs:element name="frequency" type="usageValueType"/>
+      <xs:element name="attitude" type="usageValueType"/>
+      <xs:element name="normativity" type="usageValueType"/>
+      <xs:element name="geographic" type="geographicType"/>
+      <xs:element name="usg" type="usgType"/>
+    </xs:choice>
+  </xs:complexType>
+
+  <xs:complexType name="lexicalType">
+    <xs:sequence>
+      <xs:element name="morphology" type="morphologyType" minOccurs="0" maxOccurs="1"/>
+      <xs:element name="usage" type="usageType" minOccurs="0" maxOccurs="1"/>
+      <xs:element name="note" type="noteType" minOccurs="0" maxOccurs="1"/>
+      <xs:element name="tag" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
     <xs:attribute name="kind" type="xs:string"/>
+    <xs:attribute name="qualifier" type="xs:string"/>
     <xs:attribute name="term" type="xs:string" use="required"/>
   </xs:complexType>
 
+  <xs:complexType name="semanticType">
+    <xs:sequence>
+      <xs:element name="usage" type="usageType" minOccurs="0" maxOccurs="1"/>
+    </xs:sequence>
+    <xs:attribute name="kind" type="xs:string"/>
+    <xs:attribute name="qualifier" type="xs:string"/>
+    <xs:attribute name="term" type="xs:string" use="required"/>
+    <xs:attribute name="valueDatcat" type="xs:string"/>
+  </xs:complexType>
+
   <xs:complexType name="senseType">
-    <xs:choice minOccurs="0" maxOccurs="unbounded">
-      <xs:element name="group" type="groupType"/>
-      <xs:element name="definition" type="definitionType"/>
-      <xs:element name="tag" type="xs:string"/>
-      <xs:element name="translation" type="translationType"/>
-      <xs:element name="form" type="formType"/>
-    </xs:choice>
-    <xs:attribute name="pos" type="xs:string"/>
+    <xs:sequence>
+      <xs:element name="morphology" type="morphologyType" minOccurs="0" maxOccurs="1"/>
+      <xs:element name="usage" type="usageType" minOccurs="0" maxOccurs="1"/>
+      <xs:choice minOccurs="0" maxOccurs="unbounded">
+        <xs:element name="group" type="groupType"/>
+        <xs:element name="definition" type="definitionType"/>
+      </xs:choice>
+      <xs:element name="tag" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="translation" type="translationType" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="lexical" type="lexicalType" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="semantic" type="semanticType" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
     <xs:attribute name="lemma" type="xs:string"/>
   </xs:complexType>
 
@@ -99,6 +212,7 @@
     </xs:choice>
     <xs:attribute name="id" type="xs:string"/>
     <xs:attribute name="name" type="xs:string"/>
+    <xs:attribute name="bcp47" type="xs:string"/>
   </xs:complexType>
 
   <xs:element name="dictionary" type="dictionaryType"/>

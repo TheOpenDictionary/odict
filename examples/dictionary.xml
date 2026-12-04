@@ -1,7 +1,7 @@
 <dictionary name="Example Dictionary 3">
   <entry term="dictionary">
     <ety>
-      <sense pos="n">
+      <sense><morphology pos="n"/>
         <definition value="A book or electronic resource that lists the words of a language and gives their meaning or translation">
           <example yo="poop">I'll look up “love” in the dictionary</example>
           <example>The website gives access to an online dictionary</example>

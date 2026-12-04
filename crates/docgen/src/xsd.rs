@@ -4,9 +4,11 @@ use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 use odict::schema::{
-    Definition, DefinitionType, Dictionary, Entry, EntryRef, EntrySet, Etymology, Example, Form,
-    FormKind, Group, MediaURL, Note, PartOfSpeech, Pronunciation, PronunciationKind, Sense,
-    SenseSet, Translation,
+    Bcp47, Definition, DefinitionType, Dictionary, Entry, EntryRef, EntrySet, Etymology, Example,
+    FeatValue, GenericFeat, GenericUsage, Geographic, Group, LexicalKind, LexicalQualifier,
+    LexicalRelation, MediaURL, MorphChild, Morphology, Note, Pronunciation, SemanticQualifier,
+    Sense, SenseRelation, SenseRelationKind, SenseSet, Translation, Upos, Usage, UsageChild,
+    UsageValue, Xpos,
 };
 use serde_reflection::{
     ContainerFormat, Error as ReflectionError, Format, Named, Registry, Samples, Tracer,
@@ -87,11 +89,11 @@ fn sample_dictionary() -> Dictionary {
         examples: vec![Example {
             value: "example".to_string(),
             translations: vec![Translation {
-                lang: "en".to_string(),
+                bcp47: bcp47("en"),
                 value: "translation".to_string(),
             }],
             pronunciations: vec![Pronunciation {
-                kind: Some(PronunciationKind::IPA),
+                bcp47: bcp47("en-fonipa"),
                 value: "pronunciation".to_string(),
                 media: vec![media_url("./example.mp3")],
             }],
@@ -100,11 +102,11 @@ fn sample_dictionary() -> Dictionary {
             examples: vec![Example {
                 value: "note example".to_string(),
                 translations: vec![Translation {
-                    lang: "en".to_string(),
+                    bcp47: bcp47("en"),
                     value: "note translation".to_string(),
                 }],
                 pronunciations: vec![Pronunciation {
-                    kind: Some(PronunciationKind::IPA),
+                    bcp47: bcp47("en-fonipa"),
                     value: "note pronunciation".to_string(),
                     media: vec![media_url("./note.mp3")],
                 }],
@@ -116,7 +118,33 @@ fn sample_dictionary() -> Dictionary {
 
     let mut senses = SenseSet::new();
     senses.insert(Sense {
-        pos: PartOfSpeech::N,
+        morphology: Some(Morphology {
+            pos: Some(Upos::Noun),
+            children: vec![
+                MorphChild::Xpos(Xpos {
+                    scheme: Some("https://example.org/tagset".to_string()),
+                    value: "n".to_string(),
+                }),
+                MorphChild::Number(FeatValue {
+                    layer: Some("psor".to_string()),
+                    value: "Sing".to_string(),
+                }),
+            ]
+            .into_iter()
+            // Every universal feature element, so the XSD lists them all.
+            .chain(universal_features().into_iter().map(|feature| {
+                feature(FeatValue {
+                    layer: Some("layer".to_string()),
+                    value: "Value".to_string(),
+                })
+            }))
+            .chain([MorphChild::Feat(GenericFeat {
+                name: "Erg".to_string(),
+                layer: Some("psor".to_string()),
+                value: "Yes".to_string(),
+            })])
+            .collect(),
+        }),
         lemma: Some(EntryRef::new("lemma")),
         definitions: vec![
             DefinitionType::Group(Group {
@@ -128,13 +156,46 @@ fn sample_dictionary() -> Dictionary {
         ],
         tags: vec!["tag".to_string()],
         translations: vec![Translation {
-            lang: "en".to_string(),
+            bcp47: bcp47("en"),
             value: "sense translation".to_string(),
         }],
-        forms: vec![Form {
-            kind: Some(FormKind::Plural),
+        usage: Some(sample_usage()),
+        lexical: vec![LexicalRelation {
+            kind: Some(LexicalKind::Inflection),
+            qualifier: Some(LexicalQualifier::Acronym),
             term: EntryRef::new("terms"),
+            usage: Some(sample_usage()),
+            note: Some(Note {
+                id: Some("lexical-note-id".to_string()),
+                value: "lexical note".to_string(),
+                examples: vec![Example {
+                    value: "lexical example".to_string(),
+                    translations: vec![Translation {
+                        bcp47: bcp47("en"),
+                        value: "lexical translation".to_string(),
+                    }],
+                    pronunciations: vec![Pronunciation {
+                        bcp47: bcp47("en-fonipa"),
+                        value: "lexical pronunciation".to_string(),
+                        media: vec![media_url("./lexical.mp3")],
+                    }],
+                }],
+            }),
+            morphology: Some(Morphology {
+                pos: Some(Upos::Noun),
+                children: vec![MorphChild::Number(FeatValue {
+                    layer: Some("layer".to_string()),
+                    value: "Plur".to_string(),
+                })],
+            }),
             tags: vec!["plural".to_string()],
+        }],
+        semantic: vec![SenseRelation {
+            kind: Some(SenseRelationKind::Synonym),
+            qualifier: Some(SemanticQualifier::Approximate),
+            term: EntryRef::new("synonym"),
+            value_datcat: Some("http://www.lexinfo.net/ontology/3.0/lexinfo#synonym".to_string()),
+            usage: Some(sample_usage()),
         }],
     });
 
@@ -145,7 +206,7 @@ fn sample_dictionary() -> Dictionary {
         etymologies: vec![Etymology {
             id: Some("ety-id".to_string()),
             pronunciations: vec![Pronunciation {
-                kind: Some(PronunciationKind::IPA),
+                bcp47: bcp47("en-fonipa"),
                 value: "ety pronunciation".to_string(),
                 media: vec![media_url("./ety.mp3")],
             }],
@@ -159,8 +220,69 @@ fn sample_dictionary() -> Dictionary {
     Dictionary {
         id: Default::default(),
         name: Some("Sample Dictionary".to_string()),
+        bcp47: bcp47("en"),
         entries,
     }
+}
+
+/// Every usage-label element, so the XSD lists them all.
+fn sample_usage() -> Usage {
+    let value = |text: &str| UsageValue {
+        value_datcat: Some("http://www.lexinfo.net/ontology/3.0/lexinfo#slangRegister".to_string()),
+        value: text.to_string(),
+    };
+    Usage {
+        children: vec![
+            UsageChild::SocioCultural(value("slang")),
+            UsageChild::Domain(value("medicine")),
+            UsageChild::Temporal(value("archaic")),
+            UsageChild::Frequency(value("rare")),
+            UsageChild::Attitude(value("pejorative")),
+            UsageChild::Normativity(value("nonstandard")),
+            UsageChild::Geographic(Geographic {
+                bcp47: bcp47("en-GB"),
+                display: "British".to_string(),
+            }),
+            UsageChild::Usg(GenericUsage {
+                r#type: "custom".to_string(),
+                value_datcat: Some("https://example.org/datcat".to_string()),
+                value: "custom".to_string(),
+            }),
+        ],
+    }
+}
+
+fn bcp47(tag: &str) -> Bcp47 {
+    Bcp47::parse(tag).expect("valid sample BCP 47 tag")
+}
+
+fn universal_features() -> [fn(FeatValue) -> MorphChild; 24] {
+    [
+        MorphChild::PronType,
+        MorphChild::NumType,
+        MorphChild::Poss,
+        MorphChild::Reflex,
+        MorphChild::Foreign,
+        MorphChild::Abbr,
+        MorphChild::Typo,
+        MorphChild::Gender,
+        MorphChild::Animacy,
+        MorphChild::NounClass,
+        MorphChild::Number,
+        MorphChild::Case,
+        MorphChild::Definite,
+        MorphChild::Degree,
+        MorphChild::VerbForm,
+        MorphChild::Mood,
+        MorphChild::Tense,
+        MorphChild::Aspect,
+        MorphChild::Voice,
+        MorphChild::Evident,
+        MorphChild::Polarity,
+        MorphChild::Person,
+        MorphChild::Polite,
+        MorphChild::Clusivity,
+    ]
 }
 
 fn media_url(src: &str) -> MediaURL {
@@ -184,7 +306,16 @@ fn preferred_type_order() -> &'static [&'static str] {
         "note",
         "Definition",
         "group",
-        "form",
+        "xpos",
+        "FeatValue",
+        "feat",
+        "morphology",
+        "UsageValue",
+        "geographic",
+        "usg",
+        "usage",
+        "lexical",
+        "semantic",
         "sense",
         "ety",
         "entry",
@@ -213,6 +344,22 @@ fn write_complex_type(
         "  <xs:complexType name=\"{}\">",
         xsd_type_name(name)
     );
+
+    // Text content plus attributes (e.g. `<number layer="psor">Sing</number>`).
+    if child_fields.len() == 1 && child_fields[0].name == "$text" {
+        output.push_str("    <xs:simpleContent>\n");
+        output.push_str("      <xs:extension base=\"xs:string\">\n");
+        for field in fields.iter().filter(|field| is_attribute(field)) {
+            let mut attribute = String::new();
+            write_attribute(&mut attribute, name, field, registry)?;
+            output.push_str("    ");
+            output.push_str(&attribute);
+        }
+        output.push_str("      </xs:extension>\n");
+        output.push_str("    </xs:simpleContent>\n");
+        output.push_str("  </xs:complexType>\n\n");
+        return Ok(());
+    }
 
     if !child_fields.is_empty() && child_fields.iter().all(|field| is_repeated(&field.value)) {
         output.push_str("    <xs:choice minOccurs=\"0\" maxOccurs=\"unbounded\">\n");
@@ -366,7 +513,8 @@ fn is_required_attribute(parent_name: &str, field: &Named<Format>) -> bool {
 fn is_defaulted_attribute(parent_name: &str, field_name: &str) -> bool {
     matches!(
         (parent_name, field_name),
-        ("Dictionary" | "dictionary", "@id") | ("Sense" | "sense", "@pos")
+        ("Dictionary" | "dictionary", "@id" | "@bcp47")
+            | ("Pronunciation" | "pronunciation", "@bcp47")
     )
 }
 
@@ -474,7 +622,15 @@ mod tests {
         assert!(schema.contains("<xs:attribute name=\"rank\" type=\"xs:unsignedInt\""));
         assert!(schema.contains("<xs:attribute name=\"lemma\" type=\"xs:string\""));
         assert!(schema.contains("<xs:element name=\"translation\" type=\"translationType\""));
-        assert!(schema.contains("<xs:element name=\"form\" type=\"formType\""));
+        assert!(schema.contains("<xs:element name=\"lexical\" type=\"lexicalType\""));
+        assert!(schema.contains("<xs:element name=\"semantic\" type=\"semanticType\""));
+        assert!(schema.contains("<xs:element name=\"usage\" type=\"usageType\""));
+        assert!(schema.contains("<xs:element name=\"domain\" type=\"usageValueType\"/>"));
+        assert!(schema.contains("<xs:element name=\"geographic\" type=\"geographicType\"/>"));
+        assert!(schema.contains("<xs:element name=\"morphology\" type=\"morphologyType\""));
+        assert!(schema.contains("<xs:element name=\"xpos\" type=\"xposType\""));
+        assert!(schema.contains("<xs:element name=\"gender\" type=\"featValueType\"/>"));
+        assert!(schema.contains("<xs:element name=\"feat\" type=\"featType\"/>"));
         assert!(schema.contains("<xs:attribute name=\"id\" type=\"xs:string\"/>"));
         assert!(schema.contains("<xs:attribute name=\"pos\" type=\"xs:string\"/>"));
         assert!(
@@ -484,7 +640,7 @@ mod tests {
             schema.contains("<xs:attribute name=\"src\" type=\"xs:string\" use=\"required\"/>")
         );
         assert!(
-            schema.contains("<xs:attribute name=\"lang\" type=\"xs:string\" use=\"required\"/>")
+            schema.contains("<xs:attribute name=\"bcp47\" type=\"xs:string\" use=\"required\"/>")
         );
     }
 
@@ -507,7 +663,13 @@ mod tests {
             "entry",
             "ety",
             "sense",
-            "form",
+            "morphology",
+            "xpos",
+            "feat",
+            "usage",
+            "lexical",
+            "semantic",
+            "semantic",
             "group",
             "definition",
             "note",
@@ -532,10 +694,15 @@ mod tests {
             "rank",
             "description",
             "pos",
+            "scheme",
+            "layer",
+            "k",
+            "qualifier",
+            "valueDatcat",
             "lemma",
             "kind",
             "value",
-            "lang",
+            "bcp47",
             "src",
             "type",
         ] {

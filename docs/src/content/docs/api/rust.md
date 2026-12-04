@@ -57,7 +57,8 @@ fn main() -> odict::Result<()> {
       <dictionary name="Example">
         <entry term="hello">
           <ety>
-            <sense pos="intj">
+            <sense>
+              <morphology pos="intj" />
               <definition value="A greeting" />
             </sense>
           </ety>

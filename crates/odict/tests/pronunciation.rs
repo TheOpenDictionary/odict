@@ -1,24 +1,34 @@
 #[cfg(test)]
 mod pronunciation_tests {
-    use odict::schema::{MediaURL, PronunciationKind};
+    use odict::schema::{Bcp47, MediaURL};
     use quick_xml::de::from_str;
 
     #[test]
-    fn test_pronunciation_kind_serialization() {
-        let kind = PronunciationKind::IPA;
-        let serialized = serde_json::to_string(&kind).unwrap();
-        assert_eq!(serialized, "\"ipa\"");
+    fn test_bcp47_legacy_token_normalization() {
+        // Legacy tokens normalize to canonical BCP 47 on construction (ADR-0001).
+        assert_eq!(Bcp47::parse("ipa").unwrap().as_str(), "und-fonipa");
+        assert_eq!(Bcp47::parse("pinyin").unwrap().as_str(), "cmn-Latn-pinyin");
+        assert_eq!(
+            Bcp47::parse("jyutping").unwrap().as_str(),
+            "yue-Latn-jyutping"
+        );
 
-        // Test deserialization including case-insensitivity
-        let deserialized: PronunciationKind = serde_json::from_str("\"ipa\"").unwrap();
+        // An already-canonical tag passes through untouched.
+        assert_eq!(Bcp47::parse("en-GB").unwrap().as_str(), "en-GB");
 
-        assert!(matches!(deserialized, PronunciationKind::IPA));
+        // The legacy free-form `Other` spelling `wadegiles` is malformed BCP 47
+        // (9-char primary subtag) and is rejected at the boundary; the IANA
+        // subtag is `wadegile` (carried as `cmn-Latn-wadegile`).
+        assert!(Bcp47::parse("wadegiles").is_err());
+        assert!(Bcp47::parse("cmn-Latn-wadegile").is_ok());
 
-        let _expected = PronunciationKind::Other("wagegiles".into());
-
-        // Test Other variant
-        let deserialized: PronunciationKind = serde_json::from_str("\"wadegiles\"").unwrap();
-        assert!(matches!(deserialized, _expected));
+        // Subtag-membership filter, not whole-tag equality.
+        assert!(Bcp47::parse("cmn-Latn-pinyin")
+            .unwrap()
+            .has_subtag("pinyin"));
+        assert!(!Bcp47::parse("cmn-Latn-pinyin")
+            .unwrap()
+            .has_subtag("jyutping"));
     }
 
     #[test]
@@ -59,10 +69,8 @@ mod pronunciation_tests {
         assert_eq!(entry.etymologies[0].pronunciations.len(), 1);
 
         let pronunciation = &entry.etymologies[0].pronunciations[0];
-        assert!(matches!(
-            pronunciation.kind,
-            Some(PronunciationKind::Pinyin)
-        ));
+        // Legacy `kind="pinyin"` input alias normalizes to canonical BCP 47.
+        assert_eq!(pronunciation.bcp47.as_str(), "cmn-Latn-pinyin");
         assert_eq!(pronunciation.value, "ni hao");
         assert_eq!(pronunciation.media.len(), 1);
         assert_eq!(pronunciation.media[0].src, "./audio.mp3");
@@ -86,7 +94,7 @@ mod pronunciation_tests {
         assert_eq!(example.value, "Hello, world!");
         assert_eq!(example.pronunciations.len(), 1);
         let pronunciation = &example.pronunciations[0];
-        assert!(matches!(pronunciation.kind, Some(PronunciationKind::IPA)));
+        assert_eq!(pronunciation.bcp47.as_str(), "und-fonipa");
         assert_eq!(pronunciation.value, "həˈləʊ wɜːld");
         assert_eq!(pronunciation.media.len(), 1);
         assert_eq!(pronunciation.media[0].src, "./hello.mp3");
@@ -113,11 +121,11 @@ mod pronunciation_tests {
         assert_eq!(entry.etymologies[0].pronunciations.len(), 2);
 
         let pinyin = &entry.etymologies[0].pronunciations[0];
-        assert!(matches!(pinyin.kind, Some(PronunciationKind::Pinyin)));
+        assert_eq!(pinyin.bcp47.as_str(), "cmn-Latn-pinyin");
         assert_eq!(pinyin.value, "ni hao");
 
         let ipa = &entry.etymologies[0].pronunciations[1];
-        assert!(matches!(ipa.kind, Some(PronunciationKind::IPA)));
+        assert_eq!(ipa.bcp47.as_str(), "und-fonipa");
         assert_eq!(ipa.value, "ni˨˩ xɑʊ̯˧˥");
     }
 }
