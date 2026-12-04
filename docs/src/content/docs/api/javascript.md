@@ -258,6 +258,7 @@ interface Sense {
   tags: string[];
   translations: Translation[];
   lexical: LexicalRelation[]; // links to related entries (ADR-0003)
+  semantic: SenseRelation[]; // meaning relations (ADR-0004)
 }
 ```
 
@@ -272,6 +273,18 @@ interface LexicalRelation {
   usage: UsageLabel[];
   note?: Note;
   tags: string[];
+}
+```
+
+### `SenseRelation`
+
+```typescript
+interface SenseRelation {
+  term: string;
+  kind?: string; // "synonym", "antonym", "hypernym", …; absent = related term
+  qualifier?: string; // e.g. "approximate"
+  valueDatcat?: string;
+  usage: UsageLabel[]; // where the relation holds
 }
 ```
 

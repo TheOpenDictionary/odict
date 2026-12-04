@@ -167,6 +167,25 @@ export interface Sense {
   translations: Array<Translation>;
   /** Typed links to related entries (ADR-0003), formerly `forms`. */
   lexical: Array<LexicalRelation>;
+  /** Typed meaning relations to other entries (ADR-0004). */
+  semantic: Array<SenseRelation>;
+}
+
+/** A typed meaning relation from a sense to another entry (ADR-0004). */
+export interface SenseRelation {
+  /** The related entry's headword. */
+  term: string;
+  /**
+   * `synonym`, `antonym`, `hypernym`, `hyponym`, `holonym`, `meronym`, or a
+   * custom value. `None` means a generic related term.
+   */
+  kind?: string;
+  /** A sub-type of `kind`, e.g. `approximate` or `part`. */
+  qualifier?: string;
+  /** URI of the relation's data category, if given. */
+  valueDatcat?: string;
+  /** Where the relation holds, e.g. a dialectal synonym's region. */
+  usage: Array<UsageLabel>;
 }
 
 export interface SplitOptions {

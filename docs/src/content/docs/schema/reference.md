@@ -27,6 +27,8 @@ dictionary
     │       │       └── example …
     │       ├── tag …
     │       ├── translation …
+    │       ├── semantic
+    │       │   └── usage …
     │       └── lexical
     │           ├── morphology …
     │           ├── usage …
@@ -168,6 +170,7 @@ describe the relationship in the other direction.
 | [`<tag>`](#tag)                 | 0   | unbounded |
 | [`<translation>`](#translation) | 0   | unbounded |
 | [`<lexical>`](#lexical)         | 0   | unbounded |
+| [`<semantic>`](#semantic)       | 0   | unbounded |
 
 ---
 
@@ -219,6 +222,54 @@ When reading the old `<form>` element, the old `kind` values that named a
 grammatical category are converted: `plural`, `singular`, `comparative`, and
 `superlative` become `inflection` plus the matching feature (`Number=Plur`,
 `Degree=Cmp`, …), and `conjugation` becomes `inflection`.
+
+---
+
+### `<semantic>`
+
+A typed meaning relation from a sense to a different entry, modeled on OntoLex
+`SenseRelation` and valued by [LexInfo](https://lexinfo.net/). Use
+`<lexical>` for links between forms of words (inflections, variants, …) and
+`<semantic>` for links between meanings.
+
+#### Attributes
+
+| Attribute     | Type       | Required |
+| ------------- | ---------- | -------- |
+| `term`        | entry term | Yes      |
+| `kind`        | `string`   | No       |
+| `qualifier`   | `string`   | No       |
+| `valueDatcat` | URI        | No       |
+
+`kind` is one of `synonym`, `antonym`, `hypernym`, `hyponym`, `holonym`, or
+`meronym`, or a custom value. Without a `kind`, the relation is a generic
+related term. `qualifier` refines it, for example `approximate` (a near
+synonym), or `part`, `member`, or `substance` for meronyms. Write each relation
+in one direction only: the library can compute the inverse (a hypernym of A
+makes A a hyponym).
+
+#### Child elements
+
+| Element             | Min | Max |
+| ------------------- | --- | --- |
+| [`<usage>`](#usage) | 0   | 1   |
+
+A `<usage>` child limits where the relation holds, for example a synonym used
+only in one dialect.
+
+```xml
+<sense>
+  <morphology pos="adj" />
+  <definition value="pleasantly warm" />
+  <semantic kind="synonym" term="温暖" />
+  <semantic term="ほかほか" />
+  <semantic kind="synonym" term="怨怪">
+    <usage><geographic bcp47="nan-x-gl-hokk1242">Hokkien</geographic></usage>
+  </semantic>
+</sense>
+```
+
+`see` on `<entry>` stays a redirect and is not a meaning relation.
 
 ---
 

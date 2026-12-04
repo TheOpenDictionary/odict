@@ -161,6 +161,16 @@
     <xs:attribute name="term" type="xs:string" use="required"/>
   </xs:complexType>
 
+  <xs:complexType name="semanticType">
+    <xs:sequence>
+      <xs:element name="usage" type="usageType" minOccurs="0" maxOccurs="1"/>
+    </xs:sequence>
+    <xs:attribute name="kind" type="xs:string"/>
+    <xs:attribute name="qualifier" type="xs:string"/>
+    <xs:attribute name="term" type="xs:string" use="required"/>
+    <xs:attribute name="valueDatcat" type="xs:string"/>
+  </xs:complexType>
+
   <xs:complexType name="senseType">
     <xs:sequence>
       <xs:element name="morphology" type="morphologyType" minOccurs="0" maxOccurs="1"/>
@@ -172,6 +182,7 @@
       <xs:element name="tag" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
       <xs:element name="translation" type="translationType" minOccurs="0" maxOccurs="unbounded"/>
       <xs:element name="lexical" type="lexicalType" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="semantic" type="semanticType" minOccurs="0" maxOccurs="unbounded"/>
     </xs:sequence>
     <xs:attribute name="lemma" type="xs:string"/>
   </xs:complexType>

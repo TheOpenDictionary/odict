@@ -6,8 +6,9 @@ use anyhow::{Context, Result, bail};
 use odict::schema::{
     Bcp47, Definition, DefinitionType, Dictionary, Entry, EntryRef, EntrySet, Etymology, Example,
     FeatValue, GenericFeat, GenericUsage, Geographic, Group, LexicalKind, LexicalQualifier,
-    LexicalRelation, MediaURL, MorphChild, Morphology, Note, Pronunciation, Sense, SenseSet,
-    Translation, Upos, Usage, UsageChild, UsageValue, Xpos,
+    LexicalRelation, MediaURL, MorphChild, Morphology, Note, Pronunciation, SemanticQualifier,
+    Sense, SenseRelation, SenseRelationKind, SenseSet, Translation, Upos, Usage, UsageChild,
+    UsageValue, Xpos,
 };
 use serde_reflection::{
     ContainerFormat, Error as ReflectionError, Format, Named, Registry, Samples, Tracer,
@@ -189,6 +190,13 @@ fn sample_dictionary() -> Dictionary {
             }),
             tags: vec!["plural".to_string()],
         }],
+        semantic: vec![SenseRelation {
+            kind: Some(SenseRelationKind::Synonym),
+            qualifier: Some(SemanticQualifier::Approximate),
+            term: EntryRef::new("synonym"),
+            value_datcat: Some("http://www.lexinfo.net/ontology/3.0/lexinfo#synonym".to_string()),
+            usage: Some(sample_usage()),
+        }],
     });
 
     let mut entries = EntrySet::new();
@@ -307,6 +315,7 @@ fn preferred_type_order() -> &'static [&'static str] {
         "usg",
         "usage",
         "lexical",
+        "semantic",
         "sense",
         "ety",
         "entry",
@@ -614,6 +623,7 @@ mod tests {
         assert!(schema.contains("<xs:attribute name=\"lemma\" type=\"xs:string\""));
         assert!(schema.contains("<xs:element name=\"translation\" type=\"translationType\""));
         assert!(schema.contains("<xs:element name=\"lexical\" type=\"lexicalType\""));
+        assert!(schema.contains("<xs:element name=\"semantic\" type=\"semanticType\""));
         assert!(schema.contains("<xs:element name=\"usage\" type=\"usageType\""));
         assert!(schema.contains("<xs:element name=\"domain\" type=\"usageValueType\"/>"));
         assert!(schema.contains("<xs:element name=\"geographic\" type=\"geographicType\"/>"));
@@ -658,6 +668,8 @@ mod tests {
             "feat",
             "usage",
             "lexical",
+            "semantic",
+            "semantic",
             "group",
             "definition",
             "note",

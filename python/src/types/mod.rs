@@ -13,6 +13,7 @@ mod note;
 mod pronunciation;
 mod save;
 mod search;
+mod semantic;
 mod sense;
 mod split;
 mod token;

@@ -7,6 +7,7 @@ use super::{
     group::Group,
     lexical::LexicalRelation,
     morphology::Morphology,
+    semantic::SenseRelation,
     translation::Translation,
     usage::{usage_labels, UsageLabel},
 };
@@ -23,6 +24,8 @@ pub struct Sense {
     pub translations: Vec<Translation>,
     /// Typed links to related entries (ADR-0003), formerly `forms`.
     pub lexical: Vec<LexicalRelation>,
+    /// Typed meaning relations to other entries (ADR-0004).
+    pub semantic: Vec<SenseRelation>,
 }
 
 impl From<odict::schema::Sense> for Sense {
@@ -42,6 +45,7 @@ impl From<odict::schema::Sense> for Sense {
             tags: sense.tags,
             translations: sense.translations.into_iter().map(|t| t.into()).collect(),
             lexical: sense.lexical.into_iter().map(Into::into).collect(),
+            semantic: sense.semantic.into_iter().map(Into::into).collect(),
         }
     }
 }

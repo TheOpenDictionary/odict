@@ -18,6 +18,7 @@ mod morphology;
 mod note;
 mod pronunciation;
 mod search;
+mod semantic;
 mod sense;
 mod split;
 mod token;
