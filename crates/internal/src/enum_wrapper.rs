@@ -34,25 +34,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use odict::schema::{FormKind, PartOfSpeech, PronunciationKind};
-
-    #[test]
-    fn test_to_enum_wrapper_pos_custom() {
-        let wrapper = PartOfSpeech::Other("Custom".to_string()).to_enum_wrapper();
-
-        assert_eq!(wrapper.name, "PartOfSpeech");
-        assert_eq!(wrapper.variant, "other");
-        assert_eq!(wrapper.value, "Custom");
-    }
-
-    #[test]
-    fn test_to_enum_wrapper_pos() {
-        let wrapper = PartOfSpeech::AdjKari.to_enum_wrapper();
-
-        assert_eq!(wrapper.name, "PartOfSpeech");
-        assert_eq!(wrapper.variant, "adj_kari");
-        assert_eq!(wrapper.value, "'kari' adjective (archaic)");
-    }
+    use odict::schema::{FormKind, PronunciationKind};
 
     #[test]
     fn test_to_enum_wrapper_pronunciation_kind_custom() {

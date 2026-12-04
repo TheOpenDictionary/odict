@@ -55,7 +55,9 @@ class TestForms(unittest.TestCase):
             # Forms are stored properly with terms and kinds
             self.assertEqual(sense.forms[0].term, "ran")
             self.assertIsNotNone(sense.forms[0].kind)
-            self.assertEqual(sense.forms[0].kind.variant, "superlative")
+            # ADR-0002 moved `superlative` into morphology (Degree=Sup); the old
+            # kind is preserved verbatim as a custom value.
+            self.assertEqual(sense.forms[0].kind.variant, "other")
             self.assertEqual(sense.forms[0].kind.value, "superlative")
 
             self.assertEqual(sense.forms[1].term, "running")

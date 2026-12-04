@@ -251,12 +251,22 @@ interface Etymology {
 
 ```typescript
 interface Sense {
-  pos: EnumWrapper;
+  morphology?: Morphology; // UD layer (ADR-0002)
   lemma?: string;
   definitions: Array<Definition | Group>;
   tags: string[];
   translations: Translation[];
   forms: Form[];
+}
+```
+
+### `Morphology`
+
+```typescript
+interface Morphology {
+  pos?: string; // UD universal part of speech, e.g. "noun"
+  xpos: { scheme?: string; value: string }[]; // language-specific tags
+  features: { name: string; layer?: string; values: string[] }[]; // e.g. Number=Plur
 }
 ```
 
