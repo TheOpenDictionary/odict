@@ -4,8 +4,8 @@ use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 use odict::schema::{
-    Definition, DefinitionType, Dictionary, Entry, EntryRef, EntrySet, Etymology, Example, Form,
-    FormKind, Group, MediaURL, Note, PartOfSpeech, Pronunciation, PronunciationKind, Sense,
+    Definition, DefinitionType, Dictionary, Edition, Entry, EntryRef, EntrySet, Etymology, Example,
+    Form, FormKind, Group, MediaURL, Note, PartOfSpeech, Pronunciation, PronunciationKind, Sense,
     SenseSet, Translation,
 };
 use serde_reflection::{
@@ -158,6 +158,7 @@ fn sample_dictionary() -> Dictionary {
 
     Dictionary {
         id: Default::default(),
+        edition: Some(Edition::current()),
         name: Some("Sample Dictionary".to_string()),
         entries,
     }
@@ -527,6 +528,7 @@ mod tests {
         for attribute in [
             "id",
             "name",
+            "edition",
             "term",
             "see",
             "rank",

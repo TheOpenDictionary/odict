@@ -85,6 +85,9 @@ pub enum Error {
     #[error("Invalid URL: {0}")]
     InvalidURL(String),
 
+    #[error(transparent)]
+    Edition(#[from] crate::schema::EditionError),
+
     #[error("An unexpected error occurred: {0}")]
     Other(String),
 }
