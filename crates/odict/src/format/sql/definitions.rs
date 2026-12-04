@@ -98,6 +98,7 @@ mod test {
         let definition = Definition {
             id: None,
             examples: vec![],
+            attested: vec![],
             notes: vec![],
             value: String::from("test"),
         };

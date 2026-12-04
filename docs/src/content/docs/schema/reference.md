@@ -18,6 +18,9 @@ dictionary
     │       │   ├── example
     │       │   │   ├── translation …
     │       │   │   └── pronunciation …
+    │       │   ├── attested
+    │       │   │   ├── date
+    │       │   │   └── example …
     │       │   └── note
     │       │       └── example …
     │       ├── tag …
@@ -212,10 +215,66 @@ also accepted.
 
 #### Child elements
 
-| Element                 | Min | Max       |
-| ----------------------- | --- | --------- |
-| [`<example>`](#example) | 0   | unbounded |
-| [`<note>`](#note)       | 0   | unbounded |
+| Element                   | Min | Max       |
+| ------------------------- | --- | --------- |
+| [`<example>`](#example)   | 0   | unbounded |
+| [`<attested>`](#attested) | 0   | unbounded |
+| [`<note>`](#note)         | 0   | unbounded |
+
+---
+
+### `<attested>`
+
+Dated, sourced evidence for a definition: a citation, or simply the earliest
+known use. An `<example>` inside it is the quotation itself; without one, the
+element records only the date and source. The earliest attestation of a sense
+is the one with the earliest `<date>`, so no separate "first attested" field is
+needed.
+
+#### Attributes
+
+| Attribute | Type     | Required |
+| --------- | -------- | -------- |
+| `id`      | `string` | No       |
+| `source`  | `string` | No       |
+| `witness` | `string` | No       |
+
+`source` is the bibliographic citation, verbatim. `witness` names the specific
+edition or manuscript the quotation is taken from.
+
+#### Child elements
+
+| Element                 | Min | Max |
+| ----------------------- | --- | --- |
+| [`<date>`](#date)       | 0   | 1   |
+| [`<example>`](#example) | 0   | 1   |
+
+```xml
+<definition value="to humbly receive">
+  <attested source="日本書紀" witness="熱田本訓">
+    <date when="0720">720</date>
+    <example value="今、朕大運に奉承。" />
+  </attested>
+</definition>
+```
+
+---
+
+### `<date>`
+
+A date in the style of TEI. The text is the date as written in the source, in
+its own calendar; the attributes are normalized ISO 8601 dates (proleptic
+Gregorian) used for sorting and comparison.
+
+| Attribute   | Type                    | Required |
+| ----------- | ----------------------- | -------- |
+| `when`      | ISO 8601 date           | No       |
+| `notBefore` | ISO 8601 date           | No       |
+| `notAfter`  | ISO 8601 date           | No       |
+| `cert`      | `high`, `medium`, `low` | No       |
+
+Use `when` for a known point in time and `notBefore`/`notAfter` for a range.
+`cert="low"` marks an approximate date ("circa").
 
 ---
 

@@ -33,6 +33,7 @@ mod merge_tests {
                             id: None,
                             value: "some definition".into(),
                             examples: vec![],
+                            attested: vec![],
                             notes: vec![],
                         })],
                     }]
@@ -66,6 +67,7 @@ mod merge_tests {
                                     id: None,
                                     value: "some other definition".into(),
                                     examples: vec![],
+                                    attested: vec![],
                                     notes: vec![],
                                 }
                               )
@@ -90,6 +92,7 @@ mod merge_tests {
                                 id: None,
                                 value: "some definition".into(),
                                 examples: vec![],
+                                attested: vec![],
                                 notes: vec![],
                             })],
                             ..Sense::default()
@@ -107,6 +110,7 @@ mod merge_tests {
                                 id: None,
                                 value: "some other definition".into(),
                                 examples: vec![],
+                                attested: vec![],
                                 notes: vec![],
                             })],
                             ..Sense::default()

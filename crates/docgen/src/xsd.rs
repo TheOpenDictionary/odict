@@ -4,9 +4,9 @@ use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 use odict::schema::{
-    Definition, DefinitionType, Dictionary, Entry, EntryRef, EntrySet, Etymology, Example, Form,
-    FormKind, Group, MediaURL, Note, PartOfSpeech, Pronunciation, PronunciationKind, Sense,
-    SenseSet, Translation,
+    Attestation, Cert, Date, Definition, DefinitionType, Dictionary, Entry, EntryRef, EntrySet,
+    Etymology, Example, Form, FormKind, Group, MediaURL, Note, PartOfSpeech, Pronunciation,
+    PronunciationKind, Sense, SenseSet, Translation,
 };
 use serde_reflection::{
     ContainerFormat, Error as ReflectionError, Format, Named, Registry, Samples, Tracer,
@@ -84,6 +84,30 @@ fn sample_dictionary() -> Dictionary {
     let definition = Definition {
         id: Some("definition-id".to_string()),
         value: "definition".to_string(),
+        attested: vec![Attestation {
+            id: Some("attested-id".to_string()),
+            source: Some("source".to_string()),
+            witness: Some("witness".to_string()),
+            date: Some(Date {
+                when: Some("0720".to_string()),
+                not_before: Some("0700".to_string()),
+                not_after: Some("0750".to_string()),
+                cert: Some(Cert::Low),
+                value: "720".to_string(),
+            }),
+            example: Some(Example {
+                value: "attested example".to_string(),
+                translations: vec![Translation {
+                    lang: "en".to_string(),
+                    value: "attested translation".to_string(),
+                }],
+                pronunciations: vec![Pronunciation {
+                    kind: Some(PronunciationKind::IPA),
+                    value: "attested pronunciation".to_string(),
+                    media: vec![media_url("./attested.mp3")],
+                }],
+            }),
+        }],
         examples: vec![Example {
             value: "example".to_string(),
             translations: vec![Translation {
@@ -182,6 +206,8 @@ fn preferred_type_order() -> &'static [&'static str] {
         "translation",
         "example",
         "note",
+        "date",
+        "attested",
         "Definition",
         "group",
         "form",
@@ -213,6 +239,22 @@ fn write_complex_type(
         "  <xs:complexType name=\"{}\">",
         xsd_type_name(name)
     );
+
+    // Text content plus attributes (e.g. `<number layer="psor">Sing</number>`).
+    if child_fields.len() == 1 && child_fields[0].name == "$text" {
+        output.push_str("    <xs:simpleContent>\n");
+        output.push_str("      <xs:extension base=\"xs:string\">\n");
+        for field in fields.iter().filter(|field| is_attribute(field)) {
+            let mut attribute = String::new();
+            write_attribute(&mut attribute, name, field, registry)?;
+            output.push_str("    ");
+            output.push_str(&attribute);
+        }
+        output.push_str("      </xs:extension>\n");
+        output.push_str("    </xs:simpleContent>\n");
+        output.push_str("  </xs:complexType>\n\n");
+        return Ok(());
+    }
 
     if !child_fields.is_empty() && child_fields.iter().all(|field| is_repeated(&field.value)) {
         output.push_str("    <xs:choice minOccurs=\"0\" maxOccurs=\"unbounded\">\n");
@@ -469,6 +511,8 @@ mod tests {
         assert!(schema.contains("<xs:element name=\"definition\" type=\"definitionType\""));
         assert!(schema.contains("<xs:element name=\"example\" type=\"exampleType\""));
         assert!(schema.contains("<xs:element name=\"note\" type=\"noteType\""));
+        assert!(schema.contains("<xs:element name=\"attested\" type=\"attestedType\""));
+        assert!(schema.contains("<xs:element name=\"date\" type=\"dateType\""));
         assert!(schema.contains("<xs:element name=\"url\" type=\"urlType\""));
         assert!(schema.contains("<xs:element name=\"tag\" type=\"xs:string\""));
         assert!(schema.contains("<xs:attribute name=\"rank\" type=\"xs:unsignedInt\""));
@@ -510,6 +554,8 @@ mod tests {
             "form",
             "group",
             "definition",
+            "attested",
+            "date",
             "note",
             "example",
             "translation",
@@ -537,6 +583,12 @@ mod tests {
             "value",
             "lang",
             "src",
+            "source",
+            "witness",
+            "when",
+            "notBefore",
+            "notAfter",
+            "cert",
             "type",
         ] {
             assert!(

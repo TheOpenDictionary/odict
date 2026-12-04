@@ -38,6 +38,7 @@ mod resolve_tests {
                               id: None,
                               value: "A domesticated carnivorous mammal.".into(),
                               examples: vec![],
+                              attested: vec![],
                               notes: vec![],
                             }
                           )

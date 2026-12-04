@@ -2,7 +2,7 @@ use crate::intern::Intern;
 
 use crate::serializable;
 
-use super::{example::Example, note::Note};
+use super::{example::Example, note::Note, Attestation};
 
 serializable! {
   #[derive(Default)]
@@ -21,5 +21,10 @@ serializable! {
 
     #[serde(default, rename="note")]
     pub notes: Vec<Note>,
+
+    /// Dated, sourced attestations/citations (ADR-0006). A sibling of
+    /// `examples`/`notes`; "first attestation" is the earliest `date.when`.
+    #[serde(default, rename="attested", skip_serializing_if = "Vec::is_empty")]
+    pub attested: Vec<Attestation>,
   }
 }

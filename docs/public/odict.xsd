@@ -37,10 +37,32 @@
     <xs:attribute name="value" type="xs:string" use="required"/>
   </xs:complexType>
 
+  <xs:complexType name="dateType">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="when" type="xs:string"/>
+        <xs:attribute name="notBefore" type="xs:string"/>
+        <xs:attribute name="notAfter" type="xs:string"/>
+        <xs:attribute name="cert" type="xs:string"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="attestedType">
+    <xs:sequence>
+      <xs:element name="date" type="dateType" minOccurs="0" maxOccurs="1"/>
+      <xs:element name="example" type="exampleType" minOccurs="0" maxOccurs="1"/>
+    </xs:sequence>
+    <xs:attribute name="id" type="xs:string"/>
+    <xs:attribute name="source" type="xs:string"/>
+    <xs:attribute name="witness" type="xs:string"/>
+  </xs:complexType>
+
   <xs:complexType name="definitionType">
     <xs:choice minOccurs="0" maxOccurs="unbounded">
       <xs:element name="example" type="exampleType"/>
       <xs:element name="note" type="noteType"/>
+      <xs:element name="attested" type="attestedType"/>
     </xs:choice>
     <xs:attribute name="id" type="xs:string"/>
     <xs:attribute name="value" type="xs:string" use="required"/>
