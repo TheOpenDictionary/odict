@@ -5,8 +5,8 @@ use std::path::Path;
 use anyhow::{Context, Result, bail};
 use odict::schema::{
     Definition, DefinitionType, Dictionary, Entry, EntryRef, EntrySet, Etymology, Example, Form,
-    FormKind, Group, MediaURL, Note, PartOfSpeech, Pronunciation, PronunciationKind, Sense,
-    SenseSet, Translation,
+    FormKind, Group, LanguageTag, MediaURL, Note, PartOfSpeech, Pronunciation, Sense, SenseSet,
+    Translation,
 };
 use serde_reflection::{
     ContainerFormat, Error as ReflectionError, Format, Named, Registry, Samples, Tracer,
@@ -87,11 +87,11 @@ fn sample_dictionary() -> Dictionary {
         examples: vec![Example {
             value: "example".to_string(),
             translations: vec![Translation {
-                lang: "en".to_string(),
+                lang: lang("en"),
                 value: "translation".to_string(),
             }],
             pronunciations: vec![Pronunciation {
-                kind: Some(PronunciationKind::IPA),
+                lang: Some(lang("en-fonipa")),
                 value: "pronunciation".to_string(),
                 media: vec![media_url("./example.mp3")],
             }],
@@ -100,11 +100,11 @@ fn sample_dictionary() -> Dictionary {
             examples: vec![Example {
                 value: "note example".to_string(),
                 translations: vec![Translation {
-                    lang: "en".to_string(),
+                    lang: lang("en"),
                     value: "note translation".to_string(),
                 }],
                 pronunciations: vec![Pronunciation {
-                    kind: Some(PronunciationKind::IPA),
+                    lang: Some(lang("en-fonipa")),
                     value: "note pronunciation".to_string(),
                     media: vec![media_url("./note.mp3")],
                 }],
@@ -128,7 +128,7 @@ fn sample_dictionary() -> Dictionary {
         ],
         tags: vec!["tag".to_string()],
         translations: vec![Translation {
-            lang: "en".to_string(),
+            lang: lang("en"),
             value: "sense translation".to_string(),
         }],
         forms: vec![Form {
@@ -145,7 +145,7 @@ fn sample_dictionary() -> Dictionary {
         etymologies: vec![Etymology {
             id: Some("ety-id".to_string()),
             pronunciations: vec![Pronunciation {
-                kind: Some(PronunciationKind::IPA),
+                lang: Some(lang("en-fonipa")),
                 value: "ety pronunciation".to_string(),
                 media: vec![media_url("./ety.mp3")],
             }],
@@ -161,6 +161,10 @@ fn sample_dictionary() -> Dictionary {
         name: Some("Sample Dictionary".to_string()),
         entries,
     }
+}
+
+fn lang(tag: &str) -> LanguageTag {
+    LanguageTag::parse(tag).expect("valid sample language tag")
 }
 
 fn media_url(src: &str) -> MediaURL {

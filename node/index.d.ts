@@ -83,6 +83,20 @@ export interface IndexOptions {
   overwrite?: boolean;
 }
 
+/** A BCP 47 language tag and its parsed subtags (ADR-0001). */
+export interface LanguageTag {
+  /** The whole tag in canonical casing, e.g. `zh-Latn-pinyin`. */
+  tag: string;
+  /** The primary language subtag, e.g. `zh`. */
+  language: string;
+  /** The script subtag, e.g. `Latn`. */
+  script?: string;
+  /** The region subtag, e.g. `GB` in `en-GB`. */
+  region?: string;
+  /** The variant subtags, which usually name a notation, e.g. `pinyin`. */
+  variants: Array<string>;
+}
+
 export interface LoadOptions {
   configDir?: string;
   remote?: RemoteLoadOptions;
@@ -112,7 +126,8 @@ export interface Note {
 }
 
 export interface Pronunciation {
-  kind?: EnumWrapper;
+  /** The language and notation, e.g. `zh-Latn-pinyin` (ADR-0001). */
+  lang?: LanguageTag;
   value: string;
   media: Array<MediaUrl>;
 }
@@ -166,6 +181,7 @@ export interface TokenizeOptions {
 }
 
 export interface Translation {
-  lang: string;
+  /** The language of the translation (ADR-0001). */
+  lang: LanguageTag;
   value: string;
 }

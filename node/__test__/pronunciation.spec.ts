@@ -7,7 +7,7 @@ test("Pronunciation support - should parse entries with pronunciations", async (
     <dictionary>
       <entry term="你好">
         <ety>
-          <pronunciation kind="pinyin" value="ni hao">
+          <pronunciation lang="zh-Latn-pinyin" value="ni hao">
             <url src="./audio.mp3" />
           </pronunciation>
         </ety>
@@ -25,11 +25,12 @@ test("Pronunciation support - should parse entries with pronunciations", async (
   t.is(entry.etymologies.length, 1);
   t.truthy(entry.etymologies[0].pronunciations);
   t.is(entry.etymologies[0].pronunciations.length, 1);
-  t.deepEqual(entry.etymologies[0].pronunciations[0].kind, {
-    name: "PronunciationKind",
-    value: "pinyin",
-    variant: "pinyin",
-  });
+  const lang = entry.etymologies[0].pronunciations[0].lang!;
+  t.is(lang.tag, "zh-Latn-pinyin");
+  t.is(lang.language, "zh");
+  t.is(lang.script, "Latn");
+  t.is(lang.region, undefined);
+  t.deepEqual(lang.variants, ["pinyin"]);
   t.is(entry.etymologies[0].pronunciations[0].value, "ni hao");
   t.is(entry.etymologies[0].pronunciations[0].media.length, 1);
   t.is(entry.etymologies[0].pronunciations[0].media[0].src, "./audio.mp3");
@@ -43,7 +44,7 @@ test("Pronunciation support - should parse examples with pronunciations", async 
           <sense pos="n">
             <definition value="An example definition">
               <example value="An example sentence">
-                <pronunciation kind="ipa" value="ɪɡˈzæmpl ˈsɛntəns">
+                <pronunciation lang="en-fonipa" value="ɪɡˈzæmpl ˈsɛntəns">
                   <url src="./example.mp3" type="audio/mpeg" />
                 </pronunciation>
               </example>
@@ -65,11 +66,7 @@ test("Pronunciation support - should parse examples with pronunciations", async 
 
   t.truthy(example.pronunciations);
   t.is(example.pronunciations.length, 1);
-  t.deepEqual(example.pronunciations[0].kind, {
-    name: "PronunciationKind",
-    value: "ipa",
-    variant: "ipa",
-  });
+  t.is(example.pronunciations[0].lang?.tag, "en-fonipa");
   t.is(example.pronunciations[0].value, "ɪɡˈzæmpl ˈsɛntəns");
   t.is(example.pronunciations[0].media.length, 1);
   t.is(example.pronunciations[0].media[0].src, "./example.mp3");
@@ -81,10 +78,10 @@ test("Pronunciation support - should handle multiple pronunciations for an entry
     <dictionary>
       <entry term="hello">
         <ety>
-          <pronunciation kind="ipa" value="həˈləʊ">
+          <pronunciation lang="en-fonipa" value="həˈləʊ">
             <url src="./hello-british.mp3" />
           </pronunciation>
-          <pronunciation kind="ipa" value="hɛˈloʊ">
+          <pronunciation lang="en-fonipa" value="hɛˈloʊ">
             <url src="./hello-american.mp3" />
           </pronunciation>
           <sense pos="adj">
@@ -106,4 +103,21 @@ test("Pronunciation support - should handle multiple pronunciations for an entry
   t.is(entry.etymologies[0].pronunciations.length, 2);
   t.is(entry.etymologies[0].pronunciations[0].value, "həˈləʊ");
   t.is(entry.etymologies[0].pronunciations[1].value, "hɛˈloʊ");
+});
+
+test("Pronunciation support - should keep language tags canonical", async (t) => {
+  const xml = `
+    <dictionary>
+      <entry term="你好">
+        <ety>
+          <pronunciation lang="yue-latn-jyutping" value="nei5 hou2" />
+        </ety>
+      </entry>
+    </dictionary>
+  `;
+
+  const dict = new OpenDictionary(compile(xml));
+  const [result] = dict.lookup("你好");
+
+  t.is(result.entry.etymologies[0].pronunciations[0].lang?.tag, "yue-Latn-jyutping");
 });

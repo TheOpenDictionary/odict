@@ -1,12 +1,12 @@
+use super::LanguageTag;
 use crate::serializable;
 
 serializable! {
-  #[derive(Default)]
   #[serde(rename = "translation")]
   pub struct Translation {
+    /// The language of the translation (ADR-0001).
     #[serde(rename = "@lang")]
-    #[rkyv(with = crate::intern::Intern)]
-    pub lang: String,
+    pub lang: LanguageTag,
 
     #[serde(rename = "@value")]
     #[rkyv(with = crate::intern::Intern)]

@@ -305,9 +305,32 @@ interface Note {
 
 ```typescript
 interface Pronunciation {
-  kind?: EnumWrapper;
+  lang?: LanguageTag;
   value: string;
   media: MediaUrl[];
+}
+```
+
+### `Translation`
+
+```typescript
+interface Translation {
+  lang: LanguageTag;
+  value: string;
+}
+```
+
+### `LanguageTag`
+
+A [BCP 47](https://www.rfc-editor.org/info/bcp47) tag and its subtags.
+
+```typescript
+interface LanguageTag {
+  tag: string; // e.g. "zh-Latn-pinyin"
+  language: string; // "zh"
+  script?: string; // "Latn"
+  region?: string; // e.g. "GB" in "en-GB"
+  variants: string[]; // ["pinyin"]
 }
 ```
 

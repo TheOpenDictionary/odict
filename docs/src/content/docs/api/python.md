@@ -291,11 +291,24 @@ for token in tokens:
 
 ### `Pronunciation`
 
-| Property | Type                  | Description                                 |
-| -------- | --------------------- | ------------------------------------------- |
-| `kind`   | `EnumWrapper \| None` | The pronunciation system (e.g. IPA, Pinyin) |
-| `value`  | `str`                 | The pronunciation notation                  |
-| `media`  | `list[MediaURL]`      | Audio URLs                                  |
+| Property | Type                  | Description                                       |
+| -------- | --------------------- | ------------------------------------------------- |
+| `lang`   | `LanguageTag \| None` | The language and notation (e.g. `zh-Latn-pinyin`) |
+| `value`  | `str`                 | The pronunciation notation                        |
+| `media`  | `list[MediaURL]`      | Audio URLs                                        |
+
+### `LanguageTag`
+
+A [BCP 47](https://www.rfc-editor.org/info/bcp47) tag and its subtags. `str(tag)`
+returns the whole tag.
+
+| Property   | Type          | Description                                  |
+| ---------- | ------------- | -------------------------------------------- |
+| `tag`      | `str`         | The whole tag (e.g. `"zh-Latn-pinyin"`)      |
+| `language` | `str`         | The language subtag (e.g. `"zh"`)            |
+| `script`   | `str \| None` | The script subtag (e.g. `"Latn"`)            |
+| `region`   | `str \| None` | The region subtag (e.g. `"GB"` in `"en-GB"`) |
+| `variants` | `list[str]`   | The variant subtags (e.g. `["pinyin"]`)      |
 
 ### `MediaURL`
 

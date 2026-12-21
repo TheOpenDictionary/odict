@@ -1,8 +1,9 @@
 use dictionary::{compile, OpenDictionary};
 use pyo3::prelude::*;
 use types::{
-    CompressOptions, EnumWrapper, IndexOptions, LoadOptions, LookupOptions, LookupResult, MediaURL,
-    Pronunciation, RemoteLoadOptions, SaveOptions, SearchOptions, SplitOptions, TokenizeOptions,
+    CompressOptions, EnumWrapper, IndexOptions, LanguageTag, LoadOptions, LookupOptions,
+    LookupResult, MediaURL, Pronunciation, RemoteLoadOptions, SaveOptions, SearchOptions,
+    SplitOptions, TokenizeOptions,
 };
 
 mod dictionary;
@@ -17,6 +18,7 @@ fn theopendictionary(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // Types
     m.add_class::<MediaURL>()?;
     m.add_class::<Pronunciation>()?;
+    m.add_class::<LanguageTag>()?;
     m.add_class::<EnumWrapper>()?;
     m.add_class::<LookupResult>()?;
 

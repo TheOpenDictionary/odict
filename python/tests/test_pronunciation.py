@@ -8,7 +8,6 @@ import uuid
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 from theopendictionary import (
-    EnumWrapper,
     OpenDictionary,
     compile,
 )
@@ -19,7 +18,7 @@ def test_entry_with_pronunciation():
     <dictionary>
       <entry term="你好">
         <ety>
-          <pronunciation kind="pinyin" value="ni hao">
+          <pronunciation lang="zh-Latn-pinyin" value="ni hao">
             <url src="./audio.mp3" />
           </pronunciation>
         </ety>
@@ -48,9 +47,11 @@ def test_entry_with_pronunciation():
 
         pronunciation = entry.etymologies[0].pronunciations[0]
         assert pronunciation.value == "ni hao"
-        assert isinstance(pronunciation.kind, EnumWrapper)
-        assert pronunciation.kind.variant == "pinyin"
-        assert pronunciation.kind.value == "pinyin"
+        assert str(pronunciation.lang) == "zh-Latn-pinyin"
+        assert pronunciation.lang.language == "zh"
+        assert pronunciation.lang.script == "Latn"
+        assert pronunciation.lang.region is None
+        assert pronunciation.lang.variants == ["pinyin"]
         assert len(pronunciation.media) == 1
         assert pronunciation.media[0].src == "./audio.mp3"
 
@@ -68,7 +69,7 @@ def test_example_with_pronunciation():
           <sense pos="n">
             <definition value="An example definition">
               <example value="An example sentence">
-                <pronunciation kind="ipa" value="ɪɡˈzæmpl ˈsɛntəns">
+                <pronunciation lang="en-fonipa" value="ɪɡˈzæmpl ˈsɛntəns">
                   <url src="./example.mp3" type="audio/mpeg" />
                 </pronunciation>
               </example>
@@ -103,8 +104,7 @@ def test_example_with_pronunciation():
 
         assert len(example.pronunciations) == 1
         assert example.pronunciations[0].value == "ɪɡˈzæmpl ˈsɛntəns"
-        assert example.pronunciations[0].kind.variant == "ipa"
-        assert example.pronunciations[0].kind.value == "ipa"
+        assert example.pronunciations[0].lang.tag == "en-fonipa"
         assert len(example.pronunciations[0].media) == 1
         assert example.pronunciations[0].media[0].src == "./example.mp3"
         assert example.pronunciations[0].media[0].mime_type == "audio/mpeg"
@@ -120,10 +120,10 @@ def test_multiple_pronunciations():
     <dictionary>
       <entry term="hello">
         <ety>
-          <pronunciation kind="ipa" value="həˈləʊ">
+          <pronunciation lang="en-fonipa" value="həˈləʊ">
             <url src="./hello-british.mp3" />
           </pronunciation>
-          <pronunciation kind="ipa" value="hɛˈloʊ">
+          <pronunciation lang="en-fonipa" value="hɛˈloʊ">
             <url src="./hello-american.mp3" />
           </pronunciation>
           <sense pos="adj">
@@ -169,7 +169,7 @@ def test_load_method_sync_wrapper():
         <dictionary>
           <entry term="sync-wrapper">
             <ety>
-              <pronunciation kind="pinyin" value="sɪŋk ˈræpər">
+              <pronunciation lang="en-fonipa" value="sɪŋk ˈræpər">
                 <url src="./sync-wrapper.mp3" />
               </pronunciation>
             </ety>
@@ -195,7 +195,7 @@ def test_load_method_sync_wrapper():
             entry = results[0].entry
             pronunciation = entry.etymologies[0].pronunciations[0]
             assert pronunciation.value == "sɪŋk ˈræpər"
-            assert pronunciation.kind.variant == "pinyin"
+            assert pronunciation.lang.tag == "en-fonipa"
 
         finally:
             # Clean up
@@ -204,3 +204,18 @@ def test_load_method_sync_wrapper():
 
     # Run the async test
     asyncio.run(async_test())
+
+
+def test_language_tags_are_canonical():
+    xml = """
+    <dictionary>
+      <entry term="你好">
+        <ety>
+          <pronunciation lang="yue-latn-jyutping" value="nei5 hou2" />
+        </ety>
+      </entry>
+    </dictionary>
+    """
+    dictionary = OpenDictionary(compile(xml))
+    pronunciation = dictionary.lookup("你好")[0].entry.etymologies[0].pronunciations[0]
+    assert pronunciation.lang.tag == "yue-Latn-jyutping"

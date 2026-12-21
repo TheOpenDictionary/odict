@@ -1,13 +1,13 @@
-use rkyv::with::{AsBox, MapNiche};
-
-use super::{MediaURL, PronunciationKind};
+use super::{LanguageTag, MediaURL};
 use crate::serializable;
 
 serializable! {
   pub struct Pronunciation {
-    #[serde(rename = "@kind")]
-    #[rkyv(with = MapNiche<AsBox>)]
-    pub kind: Option<PronunciationKind>,
+    /// The language and notation of the pronunciation, e.g. `zh-Latn-pinyin`
+    /// or `en-fonipa` (IPA) (ADR-0001).
+    #[serde(default, rename = "@lang")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lang: Option<LanguageTag>,
 
     #[serde(rename = "@value")]
     #[rkyv(with = crate::intern::Intern)]
