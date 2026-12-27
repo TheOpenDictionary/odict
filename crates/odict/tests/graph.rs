@@ -75,8 +75,7 @@ fn archive_stores_links_in_the_owning_entry() {
         .serialize()
         .unwrap();
     let archived =
-        rkyv::access::<odict::graph::ArchivedCompiledDictionary, rkyv::rancor::Error>(&bytes)
-            .unwrap();
+        rkyv::access::<odict::graph::ArchivedDictionary, rkyv::rancor::Error>(&bytes).unwrap();
     let node = |term| archived.terms.get_index_of(term).unwrap();
 
     assert_eq!(archived.terms.len(), archived.nodes.len());

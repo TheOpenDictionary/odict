@@ -57,27 +57,28 @@ pub struct TermRelationship<'a> {
 
 /// An entry in a compiled dictionary.
 ///
-/// This is a cheap, copyable view into the archive. An entry's relationships are
-/// stored as graph edges, so use [`CompiledEntry::deserialize`] to get a complete
-/// [`Entry`].
+/// Stored entries don't contain their own term or the names of the terms they link
+/// to, only positions in the dictionary. This pairs an entry with its dictionary so
+/// both can be looked up without copying. Use [`EntryView::deserialize`] to get a
+/// complete [`Entry`].
 #[derive(Clone, Copy)]
-pub struct CompiledEntry<'a> {
+pub struct EntryView<'a> {
     pub term: &'a str,
-    dictionary: &'a ArchivedCompiledDictionary,
+    dictionary: &'a ArchivedDictionary,
     node: usize,
     payload: &'a ArchivedEntryPayload,
 }
 
-impl std::fmt::Debug for CompiledEntry<'_> {
+impl std::fmt::Debug for EntryView<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CompiledEntry")
+        f.debug_struct("EntryView")
             .field("term", &self.term)
             .field("payload", &self.payload)
             .finish_non_exhaustive()
     }
 }
 
-impl<'a> CompiledEntry<'a> {
+impl<'a> EntryView<'a> {
     pub fn rank(&self) -> Option<u32> {
         self.payload.rank.as_ref().map(|rank| rank.to_native())
     }
@@ -226,6 +227,7 @@ impl ArchivedLink {
 }
 
 graph_serializable! {
+    #[rkyv(archived = ArchivedDictionary)]
     pub struct CompiledDictionary {
         pub id: ID,
         pub name: Option<String>,
@@ -483,11 +485,10 @@ impl TermGraph {
 }
 
 /// Accesses the archive in the decompressed content of an `.odict` file.
-pub(crate) fn access(content: &[u8]) -> Result<&ArchivedCompiledDictionary> {
-    Ok(rkyv::access::<
-        ArchivedCompiledDictionary,
-        rkyv::rancor::Error,
-    >(strip_header(content)?)?)
+pub(crate) fn access(content: &[u8]) -> Result<&ArchivedDictionary> {
+    Ok(rkyv::access::<ArchivedDictionary, rkyv::rancor::Error>(
+        strip_header(content)?,
+    )?)
 }
 
 pub(crate) fn strip_header(content: &[u8]) -> Result<&[u8]> {
@@ -565,15 +566,15 @@ impl CompiledDictionary {
     }
 }
 
-impl ArchivedCompiledDictionary {
+impl ArchivedDictionary {
     /// Iterates over every entry, grouped by term in order of first appearance.
-    pub fn iter_entries(&self) -> impl Iterator<Item = CompiledEntry<'_>> {
+    pub fn iter_entries(&self) -> impl Iterator<Item = EntryView<'_>> {
         self.terms
             .iter()
             .zip(self.nodes.iter())
             .enumerate()
             .flat_map(move |(node, (term, weight))| {
-                weight.entries.iter().map(move |payload| CompiledEntry {
+                weight.entries.iter().map(move |payload| EntryView {
                     term: term.as_str(),
                     dictionary: self,
                     node,
@@ -588,9 +589,9 @@ impl ArchivedCompiledDictionary {
 
     /// Gets the first entry for a term. Terms that are only referenced by other
     /// entries have none.
-    pub(crate) fn entry(&self, term: &str) -> Option<CompiledEntry<'_>> {
+    pub(crate) fn entry(&self, term: &str) -> Option<EntryView<'_>> {
         let node = self.terms.get_index_of(term)?;
-        Some(CompiledEntry {
+        Some(EntryView {
             term: self.terms.get_index(node)?.as_str(),
             dictionary: self,
             node,
@@ -605,12 +606,12 @@ impl ArchivedCompiledDictionary {
             entries: self
                 .entries_in_source_order()?
                 .iter()
-                .map(CompiledEntry::deserialize)
+                .map(EntryView::deserialize)
                 .collect::<Result<_>>()?,
         })
     }
 
-    fn entries_in_source_order(&self) -> Result<Vec<CompiledEntry<'_>>> {
+    fn entries_in_source_order(&self) -> Result<Vec<EntryView<'_>>> {
         if self.entry_nodes.is_empty() {
             return Ok(self.iter_entries().collect());
         }
@@ -626,7 +627,7 @@ impl ArchivedCompiledDictionary {
         entry_positions(&entry_nodes, self.nodes.len())?
             .into_iter()
             .map(|(node, position)| {
-                Ok(CompiledEntry {
+                Ok(EntryView {
                     term: self.term_at(node)?,
                     dictionary: self,
                     node,

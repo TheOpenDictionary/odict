@@ -1,6 +1,6 @@
 use std::hash::Hasher;
 
-use crate::{graph::CompiledEntry, schema::Entry};
+use crate::{graph::EntryView, schema::Entry};
 use structural_convert::StructuralConvert;
 
 use serde::Serialize;
@@ -28,8 +28,8 @@ impl std::hash::Hash for EntryJSON {
     }
 }
 
-impl TryFrom<CompiledEntry<'_>> for EntryJSON {
-    fn try_from(entry: CompiledEntry<'_>) -> crate::Result<Self> {
+impl TryFrom<EntryView<'_>> for EntryJSON {
+    fn try_from(entry: EntryView<'_>) -> crate::Result<Self> {
         Ok(entry.deserialize()?.into())
     }
     type Error = crate::Error;

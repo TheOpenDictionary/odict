@@ -3,7 +3,7 @@ use rayon::prelude::*;
 
 use crate::lookup::{LookupOptions, LookupResult, LookupStrategy};
 use crate::{
-    graph::{ArchivedCompiledDictionary, CompiledEntry},
+    graph::{ArchivedDictionary, EntryView},
     schema::{Dictionary, Entry},
 };
 
@@ -133,4 +133,4 @@ macro_rules! tokenize {
 }
 
 tokenize!(Dictionary, &'a Entry);
-tokenize!(ArchivedCompiledDictionary, CompiledEntry<'a>);
+tokenize!(ArchivedDictionary, EntryView<'a>);

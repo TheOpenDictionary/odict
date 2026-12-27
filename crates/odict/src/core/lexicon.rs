@@ -41,7 +41,7 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
-use crate::{graph::ArchivedCompiledDictionary, schema::Dictionary};
+use crate::schema::{ArchivedDictionary, Dictionary};
 
 macro_rules! lexicon {
     ($t:ident) => {
@@ -91,4 +91,4 @@ macro_rules! lexicon {
 }
 
 lexicon!(Dictionary);
-lexicon!(ArchivedCompiledDictionary);
+lexicon!(ArchivedDictionary);
