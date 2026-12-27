@@ -3,7 +3,7 @@ use std::{
     convert::TryFrom,
 };
 
-use indexmap::{set::MutableValues, IndexSet};
+use indexmap::IndexSet;
 use petgraph::{graph::NodeIndex, visit::EdgeRef, Directed, Graph};
 
 use crate::{
@@ -77,6 +77,9 @@ graph_serializable! {
 
 graph_serializable! {
     pub struct EntryPayload {
+        /// Position of the entry in the source dictionary. Relations use it to
+        /// identify which of a term's entries they belong to.
+        pub ordinal: u32,
         pub rank: Option<u32>,
         pub etymologies: Vec<EtymologyPayload>,
         pub media: Vec<MediaURL>,
@@ -85,9 +88,11 @@ graph_serializable! {
 
 graph_serializable! {
     pub struct EtymologyPayload {
+        #[rkyv(with = rkyv::with::Map<crate::intern::Intern>)]
         pub id: Option<String>,
         pub pronunciations: Vec<Pronunciation>,
         pub senses: Vec<SensePayload>,
+        #[rkyv(with = rkyv::with::Map<crate::intern::Intern>)]
         pub description: Option<String>,
     }
 }
@@ -96,6 +101,7 @@ graph_serializable! {
     pub struct SensePayload {
         pub pos: PartOfSpeech,
         pub definitions: Vec<DefinitionType>,
+        #[rkyv(with = rkyv::with::Map<crate::intern::Intern>)]
         pub tags: Vec<String>,
         pub translations: Vec<Translation>,
     }
@@ -115,6 +121,7 @@ graph_serializable! {
             sense_ordinal: u32,
             form_ordinal: u32,
             kind: Option<FormKind>,
+            #[rkyv(with = rkyv::with::Map<crate::intern::Intern>)]
             tags: Vec<String>,
         },
     }
@@ -155,7 +162,9 @@ impl ExperimentalCompiledDictionary {
         for (entry_index, entry) in dictionary.entries.iter().enumerate() {
             let entry_ordinal = u32::try_from(entry_index)?;
             let source = Self::term_node(&terms, &entry.term)?;
-            graph[source].entries.push(EntryPayload::from_entry(entry));
+            graph[source]
+                .entries
+                .push(EntryPayload::from_entry(entry_ordinal, entry));
 
             if let Some(target) = &entry.see_also {
                 graph.add_edge(
@@ -225,10 +234,6 @@ impl ExperimentalCompiledDictionary {
         bytes.extend_from_slice(ARCHIVE_HEADER);
         bytes.extend_from_slice(&archive);
         Ok(bytes)
-    }
-
-    pub fn reconstruct(&self) -> Result<Dictionary> {
-        self.archive()?.reconstruct()
     }
 
     pub fn connected_relationships(&self, term: &str) -> Result<Option<Vec<TermRelationship<'_>>>> {
@@ -301,7 +306,7 @@ impl ExperimentalCompiledDictionary {
                 .graph
                 .edges(NodeIndex::new(usize::try_from(current)?))
                 .find_map(|edge| {
-                    matches!(edge.weight(), Relation::Redirect { .. })
+                    matches!(edge.weight(), Relation::Redirect { entry_ordinal } if *entry_ordinal == entry.ordinal)
                         .then(|| u32::try_from(edge.target().index()).ok())
                         .flatten()
                 });
@@ -337,13 +342,13 @@ pub(crate) fn deserialize(bytes: &[u8]) -> Result<Option<Dictionary>> {
         return Ok(None);
     };
     let archived = rkyv::access::<ArchivedExperimentalArchive, rkyv::rancor::Error>(archive)?;
-    let archive = rkyv::deserialize::<ExperimentalArchive, rkyv::rancor::Error>(archived)?;
-    Ok(Some(archive.reconstruct()?))
+    Ok(Some(archived.reconstruct()?))
 }
 
 impl EntryPayload {
-    fn from_entry(entry: &Entry) -> Self {
+    fn from_entry(ordinal: u32, entry: &Entry) -> Self {
         Self {
+            ordinal,
             rank: entry.rank,
             etymologies: entry
                 .etymologies
@@ -432,108 +437,158 @@ impl ExperimentalArchive {
         crate::intern::serialize_interned::<_, rkyv::rancor::Error>(self)
             .map_err(Error::InvalidBuffer)
     }
+}
 
+impl ArchivedExperimentalArchive {
     pub fn reconstruct(&self) -> Result<Dictionary> {
-        let mut entries = IndexSet::new();
-        for (term_index, node) in self.graph.nodes.iter().enumerate() {
-            let term = self
-                .terms
-                .get_index(term_index)
-                .ok_or_else(|| Error::Other("term graph node has no term".into()))?;
-            for payload in &node.entries {
-                entries.insert(Entry {
-                    term: term.clone(),
-                    see_also: None,
-                    etymologies: payload
-                        .etymologies
-                        .iter()
-                        .map(EtymologyPayload::reconstruct)
-                        .collect(),
-                    media: payload.media.clone(),
-                    rank: payload.rank,
-                });
+        let mut entries = Vec::new();
+        for (node_index, node) in self.graph.nodes.iter().enumerate() {
+            for payload in node.entries.iter() {
+                entries.push((
+                    payload.ordinal.to_native(),
+                    self.reconstruct_entry(node_index, payload)?,
+                ));
             }
         }
-        for edge in &self.graph.edges {
-            let source_term = self.term_at(edge.source)?.clone();
-            let target = EntryRef::new(self.term_at(edge.target)?.clone());
-            let entry = entries
-                .get_full_mut2(source_term.as_str())
-                .map(|(_, entry)| entry)
-                .ok_or_else(|| Error::Other("relationship source has no entry".into()))?;
+        entries.sort_by_key(|(ordinal, _)| *ordinal);
+
+        Ok(Dictionary {
+            id: deserialize_archived(&self.id)?,
+            name: self.name.as_ref().map(ToString::to_string),
+            entries: entries.into_iter().map(|(_, entry)| entry).collect(),
+        })
+    }
+
+    fn reconstruct_entry(&self, node: usize, payload: &ArchivedEntryPayload) -> Result<Entry> {
+        let etymologies: Vec<EtymologyPayload> = deserialize_archived(&payload.etymologies)?;
+        let mut see_also = None;
+        // Senses are hashed and compared as a whole, so their relationships must be
+        // attached before they are collected into a set.
+        let mut senses = etymologies
+            .iter()
+            .map(|etymology| etymology.senses.iter().map(Sense::from).collect())
+            .collect::<Vec<Vec<Sense>>>();
+
+        for edge in self.outgoing_edges(node)? {
+            let edge = edge?;
+            if edge.relation.entry_ordinal() != payload.ordinal.to_native() {
+                continue;
+            }
+            let target = EntryRef::new(self.term_at(edge.target.to_native())?);
             match &edge.relation {
-                Relation::Redirect { .. } => entry.see_also = Some(target),
-                Relation::Lemma {
+                ArchivedRelation::Redirect { .. } => see_also = Some(target),
+                ArchivedRelation::Lemma {
                     etymology_ordinal,
                     sense_ordinal,
                     ..
                 } => {
-                    Self::sense_mut(entry, *etymology_ordinal, *sense_ordinal)?.lemma =
-                        Some(target);
+                    sense_mut(
+                        &mut senses,
+                        etymology_ordinal.to_native(),
+                        sense_ordinal.to_native(),
+                    )?
+                    .lemma = Some(target);
                 }
-                Relation::Form {
+                ArchivedRelation::Form {
                     etymology_ordinal,
                     sense_ordinal,
                     kind,
                     tags,
                     ..
                 } => {
-                    Self::sense_mut(entry, *etymology_ordinal, *sense_ordinal)?
-                        .forms
-                        .push(Form {
-                            kind: kind.clone(),
-                            term: target,
-                            tags: tags.clone(),
-                        });
+                    sense_mut(
+                        &mut senses,
+                        etymology_ordinal.to_native(),
+                        sense_ordinal.to_native(),
+                    )?
+                    .forms
+                    .push(Form {
+                        kind: deserialize_archived(kind)?,
+                        term: target,
+                        tags: tags.iter().map(|tag| tag.to_string()).collect(),
+                    });
                 }
             }
         }
-        Ok(Dictionary {
-            id: self.id.clone(),
-            name: self.name.clone(),
-            entries,
+
+        Ok(Entry {
+            term: self.term_at(u32::try_from(node)?)?.to_string(),
+            see_also,
+            etymologies: etymologies
+                .into_iter()
+                .zip(senses)
+                .map(|(etymology, senses)| Etymology {
+                    id: etymology.id,
+                    pronunciations: etymology.pronunciations,
+                    senses: senses.into_iter().collect(),
+                    description: etymology.description,
+                })
+                .collect(),
+            media: deserialize_archived(&payload.media)?,
+            rank: payload.rank.as_ref().map(|rank| rank.to_native()),
         })
     }
 
-    fn term_at(&self, index: u32) -> Result<&String> {
-        self.terms
-            .get_index(usize::try_from(index)?)
-            .ok_or_else(|| Error::Other("term graph edge endpoint is out of range".into()))
+    fn outgoing_edges(
+        &self,
+        node: usize,
+    ) -> Result<impl Iterator<Item = Result<&ArchivedPortableEdge>>> {
+        let indices = self
+            .graph
+            .outgoing
+            .get(node)
+            .ok_or_else(|| Error::Other("term graph node has no adjacency".into()))?;
+        Ok(indices.iter().map(|index| {
+            self.graph
+                .edges
+                .get(usize::try_from(index.to_native())?)
+                .ok_or_else(|| Error::Other("term graph edge is out of range".into()))
+        }))
     }
 
-    fn sense_mut(entry: &mut Entry, etymology: u32, sense: u32) -> Result<&mut Sense> {
-        entry
-            .etymologies
-            .get_mut(usize::try_from(etymology)?)
-            .and_then(|etymology| {
-                etymology
-                    .senses
-                    .get_index_mut2(usize::try_from(sense).ok()?)
-            })
-            .ok_or_else(|| Error::Other("term graph relationship locator is out of range".into()))
+    fn term_at(&self, index: u32) -> Result<&str> {
+        self.terms
+            .get_index(usize::try_from(index)?)
+            .map(|term| term.as_str())
+            .ok_or_else(|| Error::Other("term graph node has no term".into()))
     }
 }
 
-impl EtymologyPayload {
-    fn reconstruct(&self) -> Etymology {
-        Etymology {
-            id: self.id.clone(),
-            pronunciations: self.pronunciations.clone(),
-            senses: self.senses.iter().map(SensePayload::reconstruct).collect(),
-            description: self.description.clone(),
+impl ArchivedRelation {
+    fn entry_ordinal(&self) -> u32 {
+        match self {
+            Self::Redirect { entry_ordinal }
+            | Self::Lemma { entry_ordinal, .. }
+            | Self::Form { entry_ordinal, .. } => entry_ordinal.to_native(),
         }
     }
 }
 
-impl SensePayload {
-    fn reconstruct(&self) -> Sense {
-        Sense {
-            pos: self.pos.clone(),
+impl From<&SensePayload> for Sense {
+    fn from(payload: &SensePayload) -> Self {
+        Self {
+            pos: payload.pos.clone(),
             lemma: None,
-            definitions: self.definitions.clone(),
-            tags: self.tags.clone(),
-            translations: self.translations.clone(),
+            definitions: payload.definitions.clone(),
+            tags: payload.tags.clone(),
+            translations: payload.translations.clone(),
             forms: Vec::new(),
         }
     }
+}
+
+fn sense_mut(senses: &mut [Vec<Sense>], etymology: u32, sense: u32) -> Result<&mut Sense> {
+    senses
+        .get_mut(usize::try_from(etymology)?)
+        .and_then(|senses| senses.get_mut(usize::try_from(sense).ok()?))
+        .ok_or_else(|| Error::Other("term graph relationship locator is out of range".into()))
+}
+
+fn deserialize_archived<T>(archived: &T::Archived) -> Result<T>
+where
+    T: rkyv::Archive,
+    T::Archived: rkyv::Deserialize<T, rkyv::api::high::HighDeserializer<rkyv::rancor::Error>>,
+{
+    rkyv::deserialize::<T, rkyv::rancor::Error>(archived)
+        .map_err(|e| Error::Deserialize(e.to_string()))
 }

@@ -28,6 +28,16 @@ fn fixture() -> Dictionary {
     .unwrap()
 }
 
+fn round_trip(source: &Dictionary) -> Dictionary {
+    let bytes = source.build().unwrap().to_bytes().unwrap();
+    OpenDictionary::from_bytes(bytes)
+        .unwrap()
+        .contents()
+        .unwrap()
+        .deserialize()
+        .unwrap()
+}
+
 #[test]
 fn build_invariants() {
     let compiled = ExperimentalCompiledDictionary::from_dictionary(fixture()).unwrap();
@@ -77,10 +87,45 @@ fn archive_has_zero_copy_adjacency() {
 #[test]
 fn reconstruction_preserves_relationships() {
     let source = fixture();
-    let compiled = ExperimentalCompiledDictionary::from_dictionary(source.clone()).unwrap();
-    let reconstructed = compiled.archive().unwrap().reconstruct().unwrap();
 
-    assert_eq!(reconstructed, source);
+    assert_eq!(round_trip(&source), source);
+}
+
+#[test]
+fn reconstruction_preserves_entries_that_share_a_term() {
+    let source = Dictionary::from_str(
+        r#"<dictionary>
+            <entry term="a" see="x" />
+            <entry term="b" />
+            <entry term="a" see="y" />
+            <entry term="a"><ety><sense pos="n" lemma="z"><form term="as" /></sense></ety></entry>
+        </dictionary>"#,
+    )
+    .unwrap();
+    let reconstructed = round_trip(&source);
+
+    // `IndexSet` equality ignores order, which has to survive as well.
+    assert_eq!(
+        reconstructed.entries.iter().collect::<Vec<_>>(),
+        source.entries.iter().collect::<Vec<_>>()
+    );
+}
+
+#[test]
+fn reconstruction_preserves_senses_that_differ_only_by_relationship() {
+    let source = Dictionary::from_str(
+        r#"<dictionary>
+            <entry term="a"><ety>
+                <sense pos="n" lemma="x" />
+                <sense pos="n" lemma="y" />
+                <sense pos="n"><form term="as" /></sense>
+            </ety></entry>
+        </dictionary>"#,
+    )
+    .unwrap();
+
+    assert_eq!(source.entries[0].etymologies[0].senses.len(), 3);
+    assert_eq!(round_trip(&source), source);
 }
 
 #[test]
