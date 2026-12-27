@@ -67,6 +67,7 @@ use crate::{
     compress::decompress,
     error::Error,
     fs::{self},
+    graph,
     schema::Dictionary,
     version::SemanticVersion,
     OpenDictionary,
@@ -247,6 +248,7 @@ impl OpenDictionary {
     /// Returns an error if:
     /// - The signature is invalid (not an ODict file)
     /// - The version is incompatible with this library
+    /// - The content predates the term graph layout ([`Error::UnsupportedLayout`])
     /// - The content cannot be decompressed
     /// - The binary format is corrupted
     ///
@@ -269,23 +271,12 @@ impl OpenDictionary {
         let version = read_version(&mut reader)?;
         let content = read_content(&mut reader)?;
 
-        #[cfg(feature = "experimental-term-graph")]
-        let (bytes, serialized_bytes) =
-            if let Some(dictionary) = crate::experimental::term_graph::deserialize(&content)? {
-                (dictionary.serialize()?, Some(content))
-            } else {
-                (content, None)
-            };
-
-        #[cfg(not(feature = "experimental-term-graph"))]
-        let (bytes, serialized_bytes) = (content, None);
-
         Ok(Self {
             signature: signature.clone(),
             version: version.clone(),
             path: None,
-            bytes,
-            serialized_bytes,
+            bytes: graph::deserialize(&content)?.serialize()?,
+            serialized_bytes: content,
         })
     }
 

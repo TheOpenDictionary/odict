@@ -34,7 +34,6 @@ odict = { path = "../crates/odict", features = [
   "http",
   "alias",
   "html",
-  "experimental-term-graph",
   "tokenize",
 ] }
 pulldown-cmark = "0.13.4"

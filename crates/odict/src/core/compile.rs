@@ -42,6 +42,7 @@
 
 use crate::compress::{compress, CompressOptions};
 use crate::error::Error;
+use crate::graph::TermGraph;
 use crate::schema::Dictionary;
 use crate::OpenDictionary;
 
@@ -153,8 +154,7 @@ impl OpenDictionary {
         &self,
         options: Options,
     ) -> crate::Result<Vec<u8>> {
-        let serialized = self.serialized_bytes.as_deref().unwrap_or(&self.bytes);
-        let compressed = compress(serialized, &options.as_ref().compress_options)
+        let compressed = compress(&self.serialized_bytes, &options.as_ref().compress_options)
             .map_err(|e| Error::Write(e.to_string()))?;
 
         let version_bytes = VERSION.as_bytes();
@@ -238,23 +238,12 @@ impl Dictionary {
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     pub fn build(&self) -> crate::Result<OpenDictionary> {
-        #[cfg(feature = "experimental-term-graph")]
-        let serialized_bytes = Some(
-            crate::experimental::term_graph::ExperimentalCompiledDictionary::from_dictionary(
-                self.clone(),
-            )?
-            .serialize()?,
-        );
-
-        #[cfg(not(feature = "experimental-term-graph"))]
-        let serialized_bytes = None;
-
         let dict = OpenDictionary {
             signature: String::from_utf8_lossy(SIGNATURE).to_string(),
             version: VERSION.clone(),
             path: None,
             bytes: self.serialize()?,
-            serialized_bytes,
+            serialized_bytes: TermGraph::from_dictionary(self.clone())?.serialize()?,
         };
         Ok(dict)
     }

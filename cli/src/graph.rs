@@ -5,7 +5,7 @@ use clap::Args;
 use console::style;
 use odict::{
     download::DictionaryDownloader,
-    experimental::term_graph::{ExperimentalCompiledDictionary, Relation},
+    graph::{Relation, TermGraph},
     LoadOptions, OpenDictionary,
 };
 
@@ -41,7 +41,7 @@ pub async fn graph<'a>(ctx: &mut CLIContext<'a>, args: &GraphArgs) -> anyhow::Re
     )
     .await?;
     let dictionary = file.contents()?.deserialize()?;
-    let graph = ExperimentalCompiledDictionary::from_dictionary(dictionary)?;
+    let graph = TermGraph::from_dictionary(dictionary)?;
     let Some(relationships) = graph.connected_relationships(&args.term)? else {
         bail!("Term not found in dictionary: {}", args.term);
     };

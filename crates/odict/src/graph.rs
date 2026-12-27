@@ -1,3 +1,10 @@
+//! The relationship graph that backs compiled dictionaries.
+//!
+//! Every distinct term is a node, whether or not it has an entry of its own, and
+//! every `see`, `lemma` and `form` reference is a typed edge between two nodes.
+//! [`TermGraph`] builds the graph from a [`Dictionary`], and
+//! [`CompiledDictionary`] is the portable layout stored in `.odict` files.
+
 use std::{
     collections::{HashSet, VecDeque},
     convert::TryFrom,
@@ -14,8 +21,10 @@ use crate::{
     Error, Result,
 };
 
-type TermGraph = Graph<NodePayload, Relation, Directed, u32>;
+type Relationships = Graph<NodePayload, Relation, Directed, u32>;
 
+/// Identifies the archive layout, and precedes the archive in the payload of
+/// every `.odict` file. The last byte is the layout version.
 const ARCHIVE_HEADER: &[u8; 8] = b"ODTG\0\0\0\x01";
 
 macro_rules! graph_serializable {
@@ -29,11 +38,11 @@ macro_rules! graph_serializable {
 }
 
 #[derive(Clone, Debug)]
-pub struct ExperimentalCompiledDictionary {
+pub struct TermGraph {
     pub id: ID,
     pub name: Option<String>,
     pub terms: IndexSet<String>,
-    graph: TermGraph,
+    graph: Relationships,
 }
 
 #[derive(Clone, Debug)]
@@ -44,7 +53,7 @@ pub struct TermRelationship<'a> {
 }
 
 graph_serializable! {
-    pub struct ExperimentalArchive {
+    pub struct CompiledDictionary {
         pub id: ID,
         pub name: Option<String>,
         pub terms: IndexSet<String>,
@@ -127,7 +136,7 @@ graph_serializable! {
     }
 }
 
-impl ExperimentalCompiledDictionary {
+impl TermGraph {
     pub fn from_dictionary(dictionary: Dictionary) -> Result<Self> {
         let mut terms = IndexSet::new();
         for entry in &dictionary.entries {
@@ -215,12 +224,12 @@ impl ExperimentalCompiledDictionary {
         })
     }
 
-    pub fn graph(&self) -> &TermGraph {
+    pub fn graph(&self) -> &Relationships {
         &self.graph
     }
 
-    pub fn archive(&self) -> Result<ExperimentalArchive> {
-        Ok(ExperimentalArchive {
+    pub fn archive(&self) -> Result<CompiledDictionary> {
+        Ok(CompiledDictionary {
             id: self.id.clone(),
             name: self.name.clone(),
             terms: self.terms.clone(),
@@ -333,16 +342,12 @@ impl ExperimentalCompiledDictionary {
     }
 }
 
-pub fn is_serialized_archive(bytes: &[u8]) -> bool {
-    bytes.starts_with(ARCHIVE_HEADER)
-}
-
-pub(crate) fn deserialize(bytes: &[u8]) -> Result<Option<Dictionary>> {
-    let Some(archive) = bytes.strip_prefix(ARCHIVE_HEADER) else {
-        return Ok(None);
-    };
-    let archived = rkyv::access::<ArchivedExperimentalArchive, rkyv::rancor::Error>(archive)?;
-    Ok(Some(archived.reconstruct()?))
+pub(crate) fn deserialize(bytes: &[u8]) -> Result<Dictionary> {
+    let archive = bytes
+        .strip_prefix(ARCHIVE_HEADER)
+        .ok_or(Error::UnsupportedLayout)?;
+    let archived = rkyv::access::<ArchivedCompiledDictionary, rkyv::rancor::Error>(archive)?;
+    archived.reconstruct()
 }
 
 impl EntryPayload {
@@ -385,7 +390,7 @@ impl From<&Sense> for SensePayload {
 pub struct PetGraphArchive;
 
 impl PetGraphArchive {
-    pub fn from_graph(graph: &TermGraph) -> Result<PortableGraph> {
+    pub fn from_graph(graph: &Relationships) -> Result<PortableGraph> {
         let mut nodes = Vec::with_capacity(graph.node_count());
         for index in graph.node_indices() {
             if index.index() != nodes.len() {
@@ -432,14 +437,14 @@ impl PetGraphArchive {
     }
 }
 
-impl ExperimentalArchive {
+impl CompiledDictionary {
     pub fn serialize(&self) -> Result<rkyv::util::AlignedVec<8>> {
         crate::intern::serialize_interned::<_, rkyv::rancor::Error>(self)
             .map_err(Error::InvalidBuffer)
     }
 }
 
-impl ArchivedExperimentalArchive {
+impl ArchivedCompiledDictionary {
     pub fn reconstruct(&self) -> Result<Dictionary> {
         let mut entries = Vec::new();
         for (node_index, node) in self.graph.nodes.iter().enumerate() {
