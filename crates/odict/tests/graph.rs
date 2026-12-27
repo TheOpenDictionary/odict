@@ -67,21 +67,64 @@ fn build_invariants() {
 }
 
 #[test]
-fn archive_has_zero_copy_adjacency() {
-    let archive = TermGraph::from_dictionary(fixture())
+fn archive_stores_links_in_the_owning_entry() {
+    let bytes = TermGraph::from_dictionary(fixture())
         .unwrap()
         .archive()
+        .unwrap()
+        .serialize()
         .unwrap();
-    let bytes = archive.serialize().unwrap();
     let archived =
         rkyv::access::<odict::graph::ArchivedCompiledDictionary, rkyv::rancor::Error>(&bytes)
             .unwrap();
+    let node = |term| archived.terms.get_index_of(term).unwrap();
 
-    assert_eq!(archived.terms.len(), archive.terms.len());
-    assert_eq!(archived.graph.nodes.len(), archive.graph.nodes.len());
-    assert_eq!(archived.graph.edges.len(), archive.graph.edges.len());
-    assert!(archived.graph.outgoing[0].len() >= 3);
-    assert!(archived.graph.incoming[0].len() >= 2);
+    assert_eq!(archived.terms.len(), archived.nodes.len());
+
+    let run = &archived.nodes[node("run")].entries[0];
+    let sense = &run.etymologies[0].senses[0];
+    assert_eq!(
+        sense.lemma.as_ref().unwrap().target(node("run")).unwrap(),
+        node("run")
+    );
+    assert_eq!(
+        sense
+            .forms
+            .iter()
+            .map(|form| form.link.target(node("run")).unwrap())
+            .collect::<Vec<_>>(),
+        [node("ran"), node("running")]
+    );
+
+    let sprint = &archived.nodes[node("sprint")].entries[0];
+    assert_eq!(
+        sprint
+            .see_also
+            .as_ref()
+            .unwrap()
+            .target(node("sprint"))
+            .unwrap(),
+        node("run")
+    );
+}
+
+#[test]
+fn entry_order_is_only_stored_when_terms_repeat() {
+    let archive = |xml: &str| {
+        TermGraph::from_dictionary(Dictionary::from_str(xml).unwrap())
+            .unwrap()
+            .archive()
+            .unwrap()
+    };
+
+    let unique =
+        archive(r#"<dictionary><entry term="b" see="a" /><entry term="a" /></dictionary>"#);
+    assert!(unique.entry_nodes.is_empty());
+
+    let repeated = archive(
+        r#"<dictionary><entry term="a" see="x" /><entry term="b" /><entry term="a" see="y" /></dictionary>"#,
+    );
+    assert_eq!(repeated.entry_nodes, [0, 1, 0]);
 }
 
 #[test]
@@ -126,22 +169,6 @@ fn reconstruction_preserves_senses_that_differ_only_by_relationship() {
 
     assert_eq!(source.entries[0].etymologies[0].senses.len(), 3);
     assert_eq!(round_trip(&source), source);
-}
-
-#[test]
-fn portable_archive_is_odict_owned() {
-    let archive = TermGraph::from_dictionary(fixture())
-        .unwrap()
-        .archive()
-        .unwrap();
-
-    assert!(archive.graph.edges.iter().all(|edge| {
-        usize::try_from(edge.source).is_ok_and(|index| index < archive.terms.len())
-            && usize::try_from(edge.target).is_ok_and(|index| index < archive.terms.len())
-    }));
-    assert!(archive.graph.edges.iter().all(|edge| match &edge.relation {
-        Relation::Redirect { .. } | Relation::Lemma { .. } | Relation::Form { .. } => true,
-    }));
 }
 
 #[test]
