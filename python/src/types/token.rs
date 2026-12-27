@@ -1,4 +1,4 @@
-use odict::{graph::CompiledEntry, schema::Entry};
+use odict::{graph::EntryView, schema::Entry};
 use pyo3::prelude::*;
 
 use super::LookupResult;
@@ -68,8 +68,8 @@ impl From<odict::tokenize::Token<Entry>> for Token {
     }
 }
 
-impl From<odict::tokenize::Token<CompiledEntry<'_>>> for Token {
-    fn from(token: odict::tokenize::Token<CompiledEntry<'_>>) -> Self {
+impl From<odict::tokenize::Token<EntryView<'_>>> for Token {
+    fn from(token: odict::tokenize::Token<EntryView<'_>>) -> Self {
         let odict::tokenize::Token {
             lemma,
             language,

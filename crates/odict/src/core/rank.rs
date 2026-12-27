@@ -53,9 +53,9 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
-use crate::{graph::ArchivedCompiledDictionary, schema::Dictionary};
+use crate::schema::{ArchivedDictionary, Dictionary};
 
-impl ArchivedCompiledDictionary {
+impl ArchivedDictionary {
     /// Create an iterator over all rank values in the compiled dictionary.
     ///
     /// This internal method filters entries to only those with rank values.
@@ -146,4 +146,4 @@ macro_rules! rank {
 }
 
 rank!(Dictionary);
-rank!(ArchivedCompiledDictionary);
+rank!(ArchivedDictionary);

@@ -3,7 +3,7 @@ use tantivy::{doc, tokenizer::TextAnalyzer, Index};
 
 use crate::{
     config::DEFAULT_CONFIG_DIR,
-    graph::{ArchivedCompiledDictionary, CompiledEntry},
+    graph::{ArchivedDictionary, EntryView},
     preview::PreviewOptions,
     schema::Dictionary,
 };
@@ -129,11 +129,11 @@ trait SerializeEntry {
     fn serialize(&self) -> crate::Result<Vec<u8>>;
 }
 
-impl SerializeEntry for CompiledEntry<'_> {
+impl SerializeEntry for EntryView<'_> {
     fn serialize(&self) -> crate::Result<Vec<u8>> {
         self.deserialize()?.serialize()
     }
 }
 
 index!(Dictionary);
-index!(ArchivedCompiledDictionary);
+index!(ArchivedDictionary);

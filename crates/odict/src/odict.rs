@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use rkyv::util::AlignedVec;
 
 use crate::{
-    graph::{self, ArchivedCompiledDictionary},
+    graph::{self, ArchivedDictionary},
     version::SemanticVersion,
 };
 
@@ -44,7 +44,7 @@ impl OpenDictionary {
         Ok(bytes.len().try_into()?)
     }
 
-    pub fn contents(&self) -> crate::Result<&ArchivedCompiledDictionary> {
+    pub fn contents(&self) -> crate::Result<&ArchivedDictionary> {
         graph::access(&self.content)
     }
 }

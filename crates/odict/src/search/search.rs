@@ -11,7 +11,7 @@ use tantivy::{
 };
 
 use crate::{
-    graph::ArchivedCompiledDictionary,
+    graph::ArchivedDictionary,
     schema::{Dictionary, Entry},
 };
 
@@ -146,4 +146,4 @@ macro_rules! search {
 }
 
 search!(Dictionary);
-search!(ArchivedCompiledDictionary);
+search!(ArchivedDictionary);

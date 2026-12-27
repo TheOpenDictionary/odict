@@ -74,8 +74,7 @@ fn archive_has_zero_copy_adjacency() {
         .unwrap();
     let bytes = archive.serialize().unwrap();
     let archived =
-        rkyv::access::<odict::graph::ArchivedCompiledDictionary, rkyv::rancor::Error>(&bytes)
-            .unwrap();
+        rkyv::access::<odict::graph::ArchivedDictionary, rkyv::rancor::Error>(&bytes).unwrap();
 
     assert_eq!(archived.terms.len(), archive.terms.len());
     assert_eq!(archived.graph.nodes.len(), archive.graph.nodes.len());

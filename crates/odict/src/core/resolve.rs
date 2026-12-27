@@ -51,7 +51,7 @@
 //! ```
 
 use crate::{
-    graph::{ArchivedCompiledDictionary, CompiledEntry},
+    graph::{ArchivedDictionary, EntryView},
     schema::{Dictionary, Entry},
 };
 
@@ -111,8 +111,4 @@ macro_rules! resolve {
 resolve!(Dictionary, &'a Entry, |dict: &'a Dictionary, term| {
     dict.entries.get(term)
 });
-resolve!(
-    ArchivedCompiledDictionary,
-    CompiledEntry<'a>,
-    ArchivedCompiledDictionary::entry
-);
+resolve!(ArchivedDictionary, EntryView<'a>, ArchivedDictionary::entry);

@@ -43,7 +43,7 @@ impl Entry {
 }
 
 impl Entry {
-    pub fn from_archive(entry: odict::graph::CompiledEntry<'_>) -> PyResult<Self> {
+    pub fn from_archive(entry: odict::graph::EntryView<'_>) -> PyResult<Self> {
         Ok(Self::from(entry.deserialize().map_err(cast_error)?))
     }
 }

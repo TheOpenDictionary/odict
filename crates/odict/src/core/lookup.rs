@@ -101,7 +101,7 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 use crate::{
-    graph::{ArchivedCompiledDictionary, CompiledEntry},
+    graph::{ArchivedDictionary, EntryView},
     schema::{Dictionary, Entry},
 };
 
@@ -328,7 +328,7 @@ impl LookupOptions {
 ///
 /// # Generic Parameter
 ///
-/// * `E` - The entry type (either `&Entry` or [`CompiledEntry`])
+/// * `E` - The entry type (either `&Entry` or [`EntryView`])
 ///
 /// # Examples
 ///
@@ -357,7 +357,7 @@ impl LookupOptions {
 /// ```rust
 /// use odict::{OpenDictionary, LookupOptions};
 ///
-/// # fn example(results: Vec<odict::LookupResult<odict::graph::CompiledEntry>>) {
+/// # fn example(results: Vec<odict::LookupResult<odict::graph::EntryView>>) {
 /// for result in results {
 ///     match result.directed_from {
 ///         Some(original) => {
@@ -615,7 +615,7 @@ let results = archived.lookup(&queries, options)?;
 }
 
 lookup!(Dictionary, &'a Entry);
-lookup!(ArchivedCompiledDictionary, CompiledEntry<'a>);
+lookup!(ArchivedDictionary, EntryView<'a>);
 
 #[cfg(test)]
 mod tests {
