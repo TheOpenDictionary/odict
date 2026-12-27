@@ -154,7 +154,7 @@ impl OpenDictionary {
         &self,
         options: Options,
     ) -> crate::Result<Vec<u8>> {
-        let compressed = compress(&self.serialized_bytes, &options.as_ref().compress_options)
+        let compressed = compress(&self.content, &options.as_ref().compress_options)
             .map_err(|e| Error::Write(e.to_string()))?;
 
         let version_bytes = VERSION.as_bytes();
@@ -242,8 +242,7 @@ impl Dictionary {
             signature: String::from_utf8_lossy(SIGNATURE).to_string(),
             version: VERSION.clone(),
             path: None,
-            bytes: self.serialize()?,
-            serialized_bytes: TermGraph::from_dictionary(self.clone())?.serialize()?,
+            content: TermGraph::from_dictionary(self.clone())?.serialize()?,
         };
         Ok(dict)
     }

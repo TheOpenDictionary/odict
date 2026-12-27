@@ -5,6 +5,7 @@ use std::{
 
 use odict::{
     graph::{Relation, TermGraph},
+    lookup::LookupOptions,
     schema::Dictionary,
     Error, OpenDictionary,
 };
@@ -144,37 +145,70 @@ fn portable_archive_is_odict_owned() {
 }
 
 #[test]
-fn exact_lookup_follows_redirects_without_allocating_terms() {
-    let compiled = TermGraph::from_dictionary(fixture()).unwrap();
+fn lookups_on_compiled_dictionaries_match_the_source() {
+    let source = fixture();
+    let compiled = source.build().unwrap();
+    let compiled = compiled.contents().unwrap();
 
-    assert!(compiled
-        .resolve_exact("sprint", false, false)
-        .unwrap()
-        .is_some());
+    for query in [
+        "run", "RUN", "sprint", "dash", "cycle-a", "lost", "missing", "ran", "nope",
+    ] {
+        for (follow, insensitive) in [(false, false), (false, true), (true, false), (true, true)] {
+            let options = LookupOptions::default()
+                .follow(follow)
+                .insensitive(insensitive);
+            let expected = source.lookup(&vec![query], &options).map(|results| {
+                results
+                    .into_iter()
+                    .map(|result| (result.entry.clone(), result.directed_from.cloned()))
+                    .collect::<Vec<_>>()
+            });
+            let actual = compiled.lookup(&vec![query], &options).map(|results| {
+                results
+                    .into_iter()
+                    .map(|result| {
+                        (
+                            result.entry.deserialize().unwrap(),
+                            result
+                                .directed_from
+                                .map(|entry| entry.deserialize().unwrap()),
+                        )
+                    })
+                    .collect::<Vec<_>>()
+            });
+
+            assert_eq!(
+                actual.map_err(|e| e.to_string()),
+                expected.map_err(|e| e.to_string()),
+                "{query} (follow: {follow}, insensitive: {insensitive})"
+            );
+        }
+    }
+}
+
+#[test]
+fn entries_exclude_terms_that_are_only_referenced() {
+    let compiled = fixture().build().unwrap();
+    let dictionary = compiled.contents().unwrap();
+
+    assert_eq!(dictionary.entry_count(), 6);
     assert_eq!(
-        compiled
-            .resolve_exact("dash", true, false)
-            .unwrap()
-            .unwrap()
-            .etymologies
-            .len(),
-        1
+        dictionary.lexicon(),
+        ["cycle-a", "cycle-b", "dash", "lost", "run", "sprint"]
     );
-    assert!(compiled
-        .resolve_exact("missing", true, false)
-        .unwrap()
-        .is_none());
-    assert!(compiled
-        .resolve_exact("RUN", false, true)
-        .unwrap()
-        .is_some());
-    assert!(compiled.resolve_exact("cycle-a", true, false).is_err());
+    assert!(dictionary.resolve("missing").is_none());
+    assert!(dictionary.resolve("ran").is_none());
+    assert_eq!(
+        dictionary.resolve("lost").unwrap().see_also().unwrap(),
+        Some("missing")
+    );
 }
 
 #[test]
 fn connected_relationships_include_incoming_and_multi_hop_edges() {
-    let compiled = TermGraph::from_dictionary(fixture()).unwrap();
-    let relationships = compiled.connected_relationships("run").unwrap().unwrap();
+    let compiled = fixture().build().unwrap();
+    let dictionary = compiled.contents().unwrap();
+    let relationships = dictionary.connected_relationships("run").unwrap().unwrap();
 
     assert_eq!(relationships.len(), 5);
     assert!(relationships
@@ -183,7 +217,7 @@ fn connected_relationships_include_incoming_and_multi_hop_edges() {
     assert!(relationships
         .iter()
         .any(|edge| edge.source == "sprint" && edge.target == "run"));
-    assert!(compiled
+    assert!(dictionary
         .connected_relationships("missing-term")
         .unwrap()
         .is_none());

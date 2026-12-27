@@ -1,9 +1,6 @@
 use std::time::Duration;
 
-use odict::{
-    lookup::LookupResult,
-    schema::{ArchivedEntry, Entry},
-};
+use odict::{graph::CompiledEntry, lookup::LookupResult, schema::Entry};
 
 pub fn t<F>(cb: F) -> anyhow::Result<Duration>
 where
@@ -18,7 +15,7 @@ where
     Ok(end.duration_since(start))
 }
 
-pub fn get_lookup_entries(results: Vec<LookupResult<&ArchivedEntry>>) -> Vec<Entry> {
+pub fn get_lookup_entries(results: Vec<LookupResult<CompiledEntry<'_>>>) -> Vec<Entry> {
     results
         .iter()
         .map(|result| result.entry.deserialize().unwrap())

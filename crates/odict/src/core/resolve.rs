@@ -45,15 +45,18 @@
 //! let archived = dict.contents()?;
 //!
 //! if let Some(entry) = archived.resolve("world") {
-//!     println!("Found archived entry: {}", entry.term.as_str());
+//!     println!("Found archived entry: {}", entry.term);
 //! }
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
-use crate::schema::{ArchivedDictionary, ArchivedEntry, Dictionary, Entry};
+use crate::{
+    graph::{ArchivedCompiledDictionary, CompiledEntry},
+    schema::{Dictionary, Entry},
+};
 
 macro_rules! resolve {
-    ($t:ident, $ret:ident) => {
+    ($t:ident, $ret:ty, $get:expr) => {
         impl $t {
             /// Resolve a dictionary entry by exact term match.
             ///
@@ -98,12 +101,18 @@ macro_rules! resolve {
             ///
             /// For more advanced lookup operations with fuzzy matching, case-insensitive
             /// search, and redirect following, see the [`lookup`](crate::core::lookup) module.
-            pub fn resolve<'a>(&'a self, term: &str) -> Option<&'a $ret> {
-                self.entries.get(term)
+            pub fn resolve<'a>(&'a self, term: &str) -> Option<$ret> {
+                $get(self, term)
             }
         }
     };
 }
 
-resolve!(Dictionary, Entry);
-resolve!(ArchivedDictionary, ArchivedEntry);
+resolve!(Dictionary, &'a Entry, |dict: &'a Dictionary, term| {
+    dict.entries.get(term)
+});
+resolve!(
+    ArchivedCompiledDictionary,
+    CompiledEntry<'a>,
+    ArchivedCompiledDictionary::entry
+);

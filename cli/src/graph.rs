@@ -3,11 +3,7 @@ use std::collections::HashSet;
 use anyhow::bail;
 use clap::Args;
 use console::style;
-use odict::{
-    download::DictionaryDownloader,
-    graph::{Relation, TermGraph},
-    LoadOptions, OpenDictionary,
-};
+use odict::{download::DictionaryDownloader, graph::Relation, LoadOptions, OpenDictionary};
 
 use crate::CLIContext;
 
@@ -40,9 +36,7 @@ pub async fn graph<'a>(ctx: &mut CLIContext<'a>, args: &GraphArgs) -> anyhow::Re
             .with_downloader(DictionaryDownloader::default().with_retries(args.retries)),
     )
     .await?;
-    let dictionary = file.contents()?.deserialize()?;
-    let graph = TermGraph::from_dictionary(dictionary)?;
-    let Some(relationships) = graph.connected_relationships(&args.term)? else {
+    let Some(relationships) = file.contents()?.connected_relationships(&args.term)? else {
         bail!("Term not found in dictionary: {}", args.term);
     };
 

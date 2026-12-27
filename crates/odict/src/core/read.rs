@@ -61,6 +61,7 @@ use std::{
 };
 
 use byteorder::{LittleEndian, ReadBytesExt};
+use rkyv::util::AlignedVec;
 
 use super::consts::{SIGNATURE, VERSION};
 use crate::{
@@ -269,14 +270,18 @@ impl OpenDictionary {
         let mut reader = Cursor::new(data);
         let signature = read_signature(&mut reader)?;
         let version = read_version(&mut reader)?;
-        let content = read_content(&mut reader)?;
+        let decompressed = read_content(&mut reader)?;
+
+        graph::strip_header(&decompressed)?;
+
+        let mut content = AlignedVec::with_capacity(decompressed.len());
+        content.extend_from_slice(&decompressed);
 
         Ok(Self {
             signature: signature.clone(),
             version: version.clone(),
             path: None,
-            bytes: graph::deserialize(&content)?.serialize()?,
-            serialized_bytes: content,
+            content,
         })
     }
 

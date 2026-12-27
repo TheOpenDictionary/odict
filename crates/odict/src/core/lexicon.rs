@@ -41,7 +41,7 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
-use crate::schema::{ArchivedDictionary, Dictionary};
+use crate::{graph::ArchivedCompiledDictionary, schema::Dictionary};
 
 macro_rules! lexicon {
     ($t:ident) => {
@@ -80,9 +80,8 @@ macro_rules! lexicon {
             /// first, then sorted in-place.
             pub fn lexicon(&self) -> Vec<&str> {
                 let mut vec: Vec<&str> = self
-                    .entries
-                    .iter()
-                    .map(|entry| entry.term.as_str())
+                    .iter_entries()
+                    .map(|entry| entry.term.as_ref())
                     .collect();
                 vec.sort();
                 vec
@@ -92,4 +91,4 @@ macro_rules! lexicon {
 }
 
 lexicon!(Dictionary);
-lexicon!(ArchivedDictionary);
+lexicon!(ArchivedCompiledDictionary);

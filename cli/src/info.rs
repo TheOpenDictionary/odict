@@ -63,7 +63,7 @@ pub async fn info<'a>(ctx: &mut CLIContext<'a>, args: &InfoArgs) -> anyhow::Resu
     ctx.println(format!(
         "{} {}",
         bold.apply_to("Entries:"),
-        dict.entries.len().to_formatted_string(&Locale::en)
+        dict.entry_count().to_formatted_string(&Locale::en)
     ));
 
     if let (Some(min), Some(max)) = (min_rank, max_rank) {

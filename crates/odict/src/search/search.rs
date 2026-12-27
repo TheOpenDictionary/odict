@@ -10,7 +10,10 @@ use tantivy::{
     collector::TopDocs, query::QueryParser, tokenizer::TextAnalyzer, Index, ReloadPolicy,
 };
 
-use crate::schema::{ArchivedDictionary, Dictionary, Entry};
+use crate::{
+    graph::ArchivedCompiledDictionary,
+    schema::{Dictionary, Entry},
+};
 
 use super::constants::{CUSTOM_TOKENIZER, DEFAULT_TOKENIZER};
 use super::index::IndexOptions;
@@ -143,4 +146,4 @@ macro_rules! search {
 }
 
 search!(Dictionary);
-search!(ArchivedDictionary);
+search!(ArchivedCompiledDictionary);

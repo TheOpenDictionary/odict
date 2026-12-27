@@ -100,10 +100,12 @@
 //! let results = archived.lookup(&queries, options)?;
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
-use crate::schema::{ArchivedDictionary, ArchivedEntry, Dictionary, Entry};
+use crate::{
+    graph::{ArchivedCompiledDictionary, CompiledEntry},
+    schema::{Dictionary, Entry},
+};
 
 use rayon::prelude::*;
-use rkyv::option::ArchivedOption;
 use std::marker::{Send, Sync};
 
 /// Strategy for matching query terms against dictionary entries.
@@ -326,7 +328,7 @@ impl LookupOptions {
 ///
 /// # Generic Parameter
 ///
-/// * `E` - The entry type (either `&Entry` or `&ArchivedEntry`)
+/// * `E` - The entry type (either `&Entry` or [`CompiledEntry`])
 ///
 /// # Examples
 ///
@@ -355,7 +357,7 @@ impl LookupOptions {
 /// ```rust
 /// use odict::{OpenDictionary, LookupOptions};
 ///
-/// # fn example(results: Vec<odict::LookupResult<&odict::ArchivedEntry>>) {
+/// # fn example(results: Vec<odict::LookupResult<odict::graph::CompiledEntry>>) {
 /// for result in results {
 ///     match result.directed_from {
 ///         Some(original) => {
@@ -399,7 +401,7 @@ pub struct LookupResult<E> {
 /* -------------------------------------------------------------------------- */
 
 macro_rules! lookup {
-    ($tys:ident, $ret:ident, $opt:ident) => {
+    ($tys:ident, $ret:ty) => {
         impl $tys {
             #[doc = r#"Attempt to find a single entry by term.
 
@@ -412,9 +414,9 @@ Returns Some(LookupResult) on a match, or None if not found."#]
                 follow: &bool,
                 insensitive: &bool,
                 query: &str,
-                directed_from: Option<&'a $ret>,
+                directed_from: Option<$ret>,
                 path: &mut Vec<String>,
-            ) -> crate::Result<$opt<LookupResult<&'a $ret>>> {
+            ) -> crate::Result<Option<LookupResult<$ret>>> {
                 // Check for redirect loop
                 if path.contains(&query.to_string()) {
                     // Build the loop chain from the path in order
@@ -427,30 +429,28 @@ Returns Some(LookupResult) on a match, or None if not found."#]
                 path.push(query.to_string());
 
                 // Try exact match first
-                if let Some(entry) = self.entries.get(query) {
-                    // Follow an alias if follow is true, entry has no etymologies, and see_also exists
-                    if *follow && entry.etymologies.is_empty() {
-                        if let Option::Some(also) = &entry.see_also.as_ref() {
-                            if also.len() > 0 {
-                                // Recursively follow the redirect
-                                let result = self.find_entry(
-                                    follow,
-                                    insensitive,
-                                    also,
-                                    directed_from.or(Some(entry)),
-                                    path,
-                                );
+                if let Some(entry) = self.resolve(query) {
+                    // Entries with etymologies are never treated as redirects
+                    if *follow {
+                        if let Some(also) = entry.redirect_target()? {
+                            // Recursively follow the redirect
+                            let result = self.find_entry(
+                                follow,
+                                insensitive,
+                                also,
+                                directed_from.or(Some(entry)),
+                                path,
+                            );
 
-                                path.pop();
+                            path.pop();
 
-                                return result;
-                            }
+                            return result;
                         }
                     }
 
                     path.pop();
 
-                    return Ok($opt::Some(LookupResult {
+                    return Ok(Some(LookupResult {
                         entry,
                         directed_from,
                     }));
@@ -462,11 +462,11 @@ Returns Some(LookupResult) on a match, or None if not found."#]
 
                     // Only try lowercase if it's different from the original query
                     if query_lower != query {
-                        if let Ok($opt::Some(result)) =
+                        if let Ok(Some(result)) =
                             self.find_entry(follow, insensitive, &query_lower, directed_from, path)
                         {
                             path.pop();
-                            return Ok($opt::Some(result));
+                            return Ok(Some(result));
                         }
                     }
                 }
@@ -474,14 +474,14 @@ Returns Some(LookupResult) on a match, or None if not found."#]
                 // Remove from path since we're not following any redirects
                 path.pop();
 
-                Ok($opt::None)
+                Ok(None)
             }
 
             fn perform_split<'a>(
                 &'a self,
                 query: &str,
                 options: &crate::split::SplitOptions,
-            ) -> crate::Result<Vec<LookupResult<&'a $ret>>> {
+            ) -> crate::Result<Vec<LookupResult<$ret>>> {
                 let crate::split::SplitOptions {
                     threshold,
                     follow,
@@ -489,7 +489,7 @@ Returns Some(LookupResult) on a match, or None if not found."#]
                 } = options;
 
                 let chars: Vec<_> = query.chars().collect();
-                let mut results: Vec<LookupResult<&'a $ret>> = Vec::new();
+                let mut results: Vec<LookupResult<$ret>> = Vec::new();
                 let mut start = 0;
                 let mut end = chars.len();
 
@@ -498,12 +498,12 @@ Returns Some(LookupResult) on a match, or None if not found."#]
                     let mut path = Vec::new();
 
                     match self.find_entry(follow, insensitive, substr.as_str(), None, &mut path) {
-                        Ok($opt::Some(result)) => {
+                        Ok(Some(result)) => {
                             results.push(result);
                             start = end;
                             end = chars.len();
                         }
-                        Ok($opt::None) => {
+                        Ok(None) => {
                             if end - start <= *threshold {
                                 start = end;
                                 end = chars.len();
@@ -525,7 +525,7 @@ Depending on the strategy, this may return zero or more results."#]
                 &'a self,
                 query: &str,
                 options: Options,
-            ) -> crate::Result<Vec<LookupResult<&'a $ret>>>
+            ) -> crate::Result<Vec<LookupResult<$ret>>>
             where
                 Options: AsRef<LookupOptions> + Send + Sync,
             {
@@ -537,7 +537,7 @@ Depending on the strategy, this may return zero or more results."#]
 
                 let mut path = Vec::new();
 
-                if let $opt::Some(result) =
+                if let Some(result) =
                     self.find_entry(follow, insensitive, query, None, &mut path)?
                 {
                     return Ok(vec![result]);
@@ -559,7 +559,7 @@ Depending on the strategy, this may return zero or more results."#]
                 &'a self,
                 queries: &Vec<Query>,
                 options: Options,
-            ) -> crate::Result<Vec<LookupResult<&'a $ret>>>
+            ) -> crate::Result<Vec<LookupResult<$ret>>>
             where
                 Query: AsRef<str> + Send + Sync,
                 Options: AsRef<crate::split::SplitOptions> + Send + Sync,
@@ -595,7 +595,7 @@ let results = archived.lookup(&queries, options)?;
                 &'a self,
                 queries: &'b Vec<Query>,
                 options: Options,
-            ) -> crate::Result<Vec<LookupResult<&'a $ret>>>
+            ) -> crate::Result<Vec<LookupResult<$ret>>>
             where
                 Query: AsRef<str> + Send + Sync,
                 Options: AsRef<LookupOptions> + Send + Sync,
@@ -606,7 +606,7 @@ let results = archived.lookup(&queries, options)?;
                     .collect::<crate::Result<Vec<_>>>()?
                     .into_iter()
                     .flatten()
-                    .collect::<Vec<LookupResult<&'a $ret>>>();
+                    .collect::<Vec<LookupResult<$ret>>>();
 
                 Ok(results)
             }
@@ -614,8 +614,8 @@ let results = archived.lookup(&queries, options)?;
     };
 }
 
-lookup!(Dictionary, Entry, Option);
-lookup!(ArchivedDictionary, ArchivedEntry, ArchivedOption);
+lookup!(Dictionary, &'a Entry);
+lookup!(ArchivedCompiledDictionary, CompiledEntry<'a>);
 
 #[cfg(test)]
 mod tests {

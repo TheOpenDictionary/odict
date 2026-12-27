@@ -1,9 +1,6 @@
 use serde::Serialize;
 
-use crate::{
-    schema::{ArchivedEntry, Entry},
-    tokenize::Token,
-};
+use crate::{graph::CompiledEntry, schema::Entry, tokenize::Token};
 
 use super::EntryJSON;
 
@@ -45,10 +42,10 @@ impl From<Token<Entry>> for TokenJSON {
     }
 }
 
-impl TryFrom<Token<&ArchivedEntry>> for TokenJSON {
+impl TryFrom<Token<CompiledEntry<'_>>> for TokenJSON {
     type Error = crate::Error;
 
-    fn try_from(token: Token<&ArchivedEntry>) -> crate::Result<Self> {
+    fn try_from(token: Token<CompiledEntry<'_>>) -> crate::Result<Self> {
         let Token {
             lemma,
             language,

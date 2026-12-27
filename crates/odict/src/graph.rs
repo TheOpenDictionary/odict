@@ -6,14 +6,16 @@
 //! [`CompiledDictionary`] is the portable layout stored in `.odict` files.
 
 use std::{
-    collections::{HashSet, VecDeque},
+    collections::{BTreeSet, HashSet},
     convert::TryFrom,
 };
 
 use indexmap::IndexSet;
-use petgraph::{graph::NodeIndex, visit::EdgeRef, Directed, Graph};
+use petgraph::{graph::NodeIndex, Directed, Graph};
+use rkyv::util::AlignedVec;
 
 use crate::{
+    preview::PreviewOptions,
     schema::{
         DefinitionType, Dictionary, Entry, EntryRef, Etymology, Form, FormKind, MediaURL,
         PartOfSpeech, Pronunciation, Sense, Translation, ID,
@@ -21,6 +23,7 @@ use crate::{
     Error, Result,
 };
 
+type ArchivedAdjacency = rkyv::Archived<Vec<Vec<u32>>>;
 type Relationships = Graph<NodePayload, Relation, Directed, u32>;
 
 /// Identifies the archive layout, and precedes the archive in the payload of
@@ -49,7 +52,138 @@ pub struct TermGraph {
 pub struct TermRelationship<'a> {
     pub source: &'a str,
     pub target: &'a str,
-    pub relation: &'a Relation,
+    pub relation: Relation,
+}
+
+/// An entry in a compiled dictionary.
+///
+/// This is a cheap, copyable view into the archive. An entry's relationships are
+/// stored as graph edges, so use [`CompiledEntry::deserialize`] to get a complete
+/// [`Entry`].
+#[derive(Clone, Copy)]
+pub struct CompiledEntry<'a> {
+    pub term: &'a str,
+    dictionary: &'a ArchivedCompiledDictionary,
+    node: usize,
+    payload: &'a ArchivedEntryPayload,
+}
+
+impl std::fmt::Debug for CompiledEntry<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CompiledEntry")
+            .field("term", &self.term)
+            .field("payload", &self.payload)
+            .finish_non_exhaustive()
+    }
+}
+
+impl<'a> CompiledEntry<'a> {
+    pub fn rank(&self) -> Option<u32> {
+        self.payload.rank.as_ref().map(|rank| rank.to_native())
+    }
+
+    /// The term this entry redirects to, if any.
+    pub fn see_also(&self) -> Result<Option<&'a str>> {
+        for edge in self.edges()? {
+            let edge = edge?;
+            if matches!(edge.relation, ArchivedRelation::Redirect { .. }) {
+                return self.dictionary.term_at(edge.target.to_native()).map(Some);
+            }
+        }
+        Ok(None)
+    }
+
+    pub fn preview(&self, options: PreviewOptions) -> String {
+        self.payload.preview(options)
+    }
+
+    /// The term to continue with when following redirects.
+    pub(crate) fn redirect_target(&self) -> Result<Option<&'a str>> {
+        if !self.payload.etymologies.is_empty() {
+            return Ok(None);
+        }
+        Ok(self.see_also()?.filter(|term| !term.is_empty()))
+    }
+
+    fn edges(&self) -> Result<impl Iterator<Item = Result<&'a ArchivedPortableEdge>>> {
+        let ordinal = self.payload.ordinal;
+        Ok(self
+            .dictionary
+            .edges(&self.dictionary.graph.outgoing, self.node)?
+            .filter(move |edge| {
+                edge.as_ref()
+                    .map_or(true, |(_, edge)| edge.relation.entry_ordinal() == ordinal)
+            })
+            .map(|edge| edge.map(|(_, edge)| edge)))
+    }
+
+    pub fn deserialize(&self) -> Result<Entry> {
+        let payload = self.payload;
+        let etymologies: Vec<EtymologyPayload> = deserialize_archived(&payload.etymologies)?;
+        let mut see_also = None;
+        // Senses are hashed and compared as a whole, so their relationships must be
+        // attached before they are collected into a set.
+        let mut senses = etymologies
+            .iter()
+            .map(|etymology| etymology.senses.iter().map(Sense::from).collect())
+            .collect::<Vec<Vec<Sense>>>();
+
+        for edge in self.edges()? {
+            let edge = edge?;
+            let target = EntryRef::new(self.dictionary.term_at(edge.target.to_native())?);
+            match &edge.relation {
+                ArchivedRelation::Redirect { .. } => see_also = Some(target),
+                ArchivedRelation::Lemma {
+                    etymology_ordinal,
+                    sense_ordinal,
+                    ..
+                } => {
+                    sense_mut(
+                        &mut senses,
+                        etymology_ordinal.to_native(),
+                        sense_ordinal.to_native(),
+                    )?
+                    .lemma = Some(target);
+                }
+                ArchivedRelation::Form {
+                    etymology_ordinal,
+                    sense_ordinal,
+                    kind,
+                    tags,
+                    ..
+                } => {
+                    sense_mut(
+                        &mut senses,
+                        etymology_ordinal.to_native(),
+                        sense_ordinal.to_native(),
+                    )?
+                    .forms
+                    .push(Form {
+                        kind: deserialize_archived(kind)?,
+                        term: target,
+                        tags: tags.iter().map(|tag| tag.to_string()).collect(),
+                    });
+                }
+            }
+        }
+
+        Ok(Entry {
+            term: self.term.to_string(),
+            see_also,
+            etymologies: etymologies
+                .into_iter()
+                .zip(senses)
+                .map(|(etymology, senses)| Etymology {
+                    id: etymology.id,
+                    pronunciations: etymology.pronunciations,
+                    senses: senses.into_iter().collect(),
+                    description: etymology.description,
+                })
+                .collect(),
+            media: deserialize_archived(&payload.media)?,
+            rank: self.rank(),
+        })
+    }
 }
 
 graph_serializable! {
@@ -237,101 +371,12 @@ impl TermGraph {
         })
     }
 
-    pub fn serialize(&self) -> Result<Vec<u8>> {
+    pub fn serialize(&self) -> Result<AlignedVec> {
         let archive = self.archive()?.serialize()?;
-        let mut bytes = Vec::with_capacity(ARCHIVE_HEADER.len() + archive.len());
+        let mut bytes = AlignedVec::with_capacity(ARCHIVE_HEADER.len() + archive.len());
         bytes.extend_from_slice(ARCHIVE_HEADER);
         bytes.extend_from_slice(&archive);
         Ok(bytes)
-    }
-
-    pub fn connected_relationships(&self, term: &str) -> Result<Option<Vec<TermRelationship<'_>>>> {
-        let Some(index) = self.terms.get_index_of(term) else {
-            return Ok(None);
-        };
-
-        let start = NodeIndex::new(index);
-        let mut nodes = HashSet::from([start]);
-        let mut pending = VecDeque::from([start]);
-        while let Some(node) = pending.pop_front() {
-            for neighbor in self.graph.neighbors_undirected(node) {
-                if nodes.insert(neighbor) {
-                    pending.push_back(neighbor);
-                }
-            }
-        }
-
-        self.graph
-            .edge_references()
-            .filter(|edge| nodes.contains(&edge.source()) && nodes.contains(&edge.target()))
-            .map(|edge| {
-                let source = self
-                    .terms
-                    .get_index(edge.source().index())
-                    .ok_or_else(|| Error::Other("term graph edge source is out of range".into()))?;
-                let target = self
-                    .terms
-                    .get_index(edge.target().index())
-                    .ok_or_else(|| Error::Other("term graph edge target is out of range".into()))?;
-                Ok(TermRelationship {
-                    source,
-                    target,
-                    relation: edge.weight(),
-                })
-            })
-            .collect::<Result<Vec<_>>>()
-            .map(Some)
-    }
-
-    pub fn resolve_exact(
-        &self,
-        query: &str,
-        follow: bool,
-        insensitive: bool,
-    ) -> Result<Option<&EntryPayload>> {
-        let index = self.terms.get_index_of(query).or_else(|| {
-            insensitive
-                .then(|| self.terms.get_index_of(&query.to_lowercase()))
-                .flatten()
-        });
-        let Some(index) = index else {
-            return Ok(None);
-        };
-
-        let mut current = u32::try_from(index)?;
-        let mut visited = HashSet::new();
-        loop {
-            let node = self
-                .graph
-                .node_weight(NodeIndex::new(usize::try_from(current)?))
-                .ok_or_else(|| Error::Other("term graph node is out of range".into()))?;
-            let Some(entry) = node.entries.first() else {
-                return Ok(None);
-            };
-            if !follow || !entry.etymologies.is_empty() {
-                return Ok(Some(entry));
-            }
-            let redirect = self
-                .graph
-                .edges(NodeIndex::new(usize::try_from(current)?))
-                .find_map(|edge| {
-                    matches!(edge.weight(), Relation::Redirect { entry_ordinal } if *entry_ordinal == entry.ordinal)
-                        .then(|| u32::try_from(edge.target().index()).ok())
-                        .flatten()
-                });
-            let Some(next) = redirect else {
-                return Ok(Some(entry));
-            };
-            if !visited.insert(current) {
-                return Err(Error::RedirectLoop(
-                    self.terms
-                        .get_index(usize::try_from(current)?)
-                        .cloned()
-                        .unwrap_or_default(),
-                ));
-            }
-            current = next;
-        }
     }
 
     fn term_node(terms: &IndexSet<String>, term: &str) -> Result<NodeIndex<u32>> {
@@ -342,12 +387,18 @@ impl TermGraph {
     }
 }
 
-pub(crate) fn deserialize(bytes: &[u8]) -> Result<Dictionary> {
-    let archive = bytes
+/// Accesses the archive in the decompressed content of an `.odict` file.
+pub(crate) fn access(content: &[u8]) -> Result<&ArchivedCompiledDictionary> {
+    Ok(rkyv::access::<
+        ArchivedCompiledDictionary,
+        rkyv::rancor::Error,
+    >(strip_header(content)?)?)
+}
+
+pub(crate) fn strip_header(content: &[u8]) -> Result<&[u8]> {
+    content
         .strip_prefix(ARCHIVE_HEADER)
-        .ok_or(Error::UnsupportedLayout)?;
-    let archived = rkyv::access::<ArchivedCompiledDictionary, rkyv::rancor::Error>(archive)?;
-    archived.reconstruct()
+        .ok_or(Error::UnsupportedLayout)
 }
 
 impl EntryPayload {
@@ -438,117 +489,118 @@ impl PetGraphArchive {
 }
 
 impl CompiledDictionary {
-    pub fn serialize(&self) -> Result<rkyv::util::AlignedVec<8>> {
+    pub fn serialize(&self) -> Result<AlignedVec<8>> {
         crate::intern::serialize_interned::<_, rkyv::rancor::Error>(self)
             .map_err(Error::InvalidBuffer)
     }
 }
 
 impl ArchivedCompiledDictionary {
-    pub fn reconstruct(&self) -> Result<Dictionary> {
-        let mut entries = Vec::new();
-        for (node_index, node) in self.graph.nodes.iter().enumerate() {
-            for payload in node.entries.iter() {
-                entries.push((
-                    payload.ordinal.to_native(),
-                    self.reconstruct_entry(node_index, payload)?,
-                ));
-            }
-        }
-        entries.sort_by_key(|(ordinal, _)| *ordinal);
+    /// Iterates over every entry, grouped by term in order of first appearance.
+    pub fn iter_entries(&self) -> impl Iterator<Item = CompiledEntry<'_>> {
+        self.terms
+            .iter()
+            .zip(self.graph.nodes.iter())
+            .enumerate()
+            .flat_map(move |(node, (term, weight))| {
+                weight.entries.iter().map(move |payload| CompiledEntry {
+                    term: term.as_str(),
+                    dictionary: self,
+                    node,
+                    payload,
+                })
+            })
+    }
+
+    pub fn entry_count(&self) -> usize {
+        self.graph.nodes.iter().map(|node| node.entries.len()).sum()
+    }
+
+    /// Gets the first entry for a term. Terms that are only referenced by other
+    /// entries have none.
+    pub(crate) fn entry(&self, term: &str) -> Option<CompiledEntry<'_>> {
+        let node = self.terms.get_index_of(term)?;
+        Some(CompiledEntry {
+            term: self.terms.get_index(node)?.as_str(),
+            dictionary: self,
+            node,
+            payload: self.graph.nodes.get(node)?.entries.first()?,
+        })
+    }
+
+    pub fn deserialize(&self) -> Result<Dictionary> {
+        let mut entries = self.iter_entries().collect::<Vec<_>>();
+        entries.sort_by_key(|entry| entry.payload.ordinal.to_native());
 
         Ok(Dictionary {
             id: deserialize_archived(&self.id)?,
             name: self.name.as_ref().map(ToString::to_string),
-            entries: entries.into_iter().map(|(_, entry)| entry).collect(),
+            entries: entries
+                .iter()
+                .map(CompiledEntry::deserialize)
+                .collect::<Result<_>>()?,
         })
     }
 
-    fn reconstruct_entry(&self, node: usize, payload: &ArchivedEntryPayload) -> Result<Entry> {
-        let etymologies: Vec<EtymologyPayload> = deserialize_archived(&payload.etymologies)?;
-        let mut see_also = None;
-        // Senses are hashed and compared as a whole, so their relationships must be
-        // attached before they are collected into a set.
-        let mut senses = etymologies
-            .iter()
-            .map(|etymology| etymology.senses.iter().map(Sense::from).collect())
-            .collect::<Vec<Vec<Sense>>>();
+    /// Finds every relationship that is reachable from a term, in either
+    /// direction. Returns `None` if the dictionary doesn't mention the term.
+    pub fn connected_relationships(&self, term: &str) -> Result<Option<Vec<TermRelationship<'_>>>> {
+        let Some(start) = self.terms.get_index_of(term) else {
+            return Ok(None);
+        };
 
-        for edge in self.outgoing_edges(node)? {
-            let edge = edge?;
-            if edge.relation.entry_ordinal() != payload.ordinal.to_native() {
-                continue;
-            }
-            let target = EntryRef::new(self.term_at(edge.target.to_native())?);
-            match &edge.relation {
-                ArchivedRelation::Redirect { .. } => see_also = Some(target),
-                ArchivedRelation::Lemma {
-                    etymology_ordinal,
-                    sense_ordinal,
-                    ..
-                } => {
-                    sense_mut(
-                        &mut senses,
-                        etymology_ordinal.to_native(),
-                        sense_ordinal.to_native(),
-                    )?
-                    .lemma = Some(target);
-                }
-                ArchivedRelation::Form {
-                    etymology_ordinal,
-                    sense_ordinal,
-                    kind,
-                    tags,
-                    ..
-                } => {
-                    sense_mut(
-                        &mut senses,
-                        etymology_ordinal.to_native(),
-                        sense_ordinal.to_native(),
-                    )?
-                    .forms
-                    .push(Form {
-                        kind: deserialize_archived(kind)?,
-                        term: target,
-                        tags: tags.iter().map(|tag| tag.to_string()).collect(),
-                    });
+        let mut nodes = HashSet::from([start]);
+        let mut pending = vec![start];
+        let mut connected = BTreeSet::new();
+        while let Some(node) = pending.pop() {
+            let outgoing = self.edges(&self.graph.outgoing, node)?;
+            let incoming = self.edges(&self.graph.incoming, node)?;
+            for edge in outgoing.chain(incoming) {
+                let (index, edge) = edge?;
+                connected.insert(index);
+                for neighbor in [edge.source, edge.target] {
+                    let neighbor = usize::try_from(neighbor.to_native())?;
+                    if nodes.insert(neighbor) {
+                        pending.push(neighbor);
+                    }
                 }
             }
         }
 
-        Ok(Entry {
-            term: self.term_at(u32::try_from(node)?)?.to_string(),
-            see_also,
-            etymologies: etymologies
-                .into_iter()
-                .zip(senses)
-                .map(|(etymology, senses)| Etymology {
-                    id: etymology.id,
-                    pronunciations: etymology.pronunciations,
-                    senses: senses.into_iter().collect(),
-                    description: etymology.description,
+        connected
+            .into_iter()
+            .map(|index| {
+                let edge = self.edge_at(index)?;
+                Ok(TermRelationship {
+                    source: self.term_at(edge.source.to_native())?,
+                    target: self.term_at(edge.target.to_native())?,
+                    relation: deserialize_archived(&edge.relation)?,
                 })
-                .collect(),
-            media: deserialize_archived(&payload.media)?,
-            rank: payload.rank.as_ref().map(|rank| rank.to_native()),
-        })
+            })
+            .collect::<Result<Vec<_>>>()
+            .map(Some)
     }
 
-    fn outgoing_edges(
-        &self,
+    /// Resolves the edges listed for a node in one of the adjacency tables.
+    fn edges<'a>(
+        &'a self,
+        adjacency: &'a ArchivedAdjacency,
         node: usize,
-    ) -> Result<impl Iterator<Item = Result<&ArchivedPortableEdge>>> {
-        let indices = self
-            .graph
-            .outgoing
+    ) -> Result<impl Iterator<Item = Result<(u32, &'a ArchivedPortableEdge)>>> {
+        let indices = adjacency
             .get(node)
             .ok_or_else(|| Error::Other("term graph node has no adjacency".into()))?;
         Ok(indices.iter().map(|index| {
-            self.graph
-                .edges
-                .get(usize::try_from(index.to_native())?)
-                .ok_or_else(|| Error::Other("term graph edge is out of range".into()))
+            let index = index.to_native();
+            Ok((index, self.edge_at(index)?))
         }))
+    }
+
+    fn edge_at(&self, index: u32) -> Result<&ArchivedPortableEdge> {
+        self.graph
+            .edges
+            .get(usize::try_from(index)?)
+            .ok_or_else(|| Error::Other("term graph edge is out of range".into()))
     }
 
     fn term_at(&self, index: u32) -> Result<&str> {
