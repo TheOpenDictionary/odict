@@ -2,6 +2,10 @@ name: Python
 
 env:
   AWS_LC_SYS_NO_JITTER_ENTROPY: "1"
+  # CI only installs the tools that each job needs. With the lockfile on, mise also
+  # resolves the others, and fails if one has no build for the runner's platform.
+  MISE_LOCKFILE: "false"
+  MISE_NO_HOOKS: "1"
 
 on:
   workflow_dispatch:
@@ -34,8 +38,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Setup mise
-        uses: jdx/mise-action@v4
+        uses: jdx/mise-action@v5
         with:
+          monorepo: false
           install: true
           install_args: python uv
           cache: true
@@ -69,8 +74,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Setup mise
-        uses: jdx/mise-action@v4
+        uses: jdx/mise-action@v5
         with:
+          monorepo: false
           install: true
           install_args: ${{ matrix.platform.use_zig && 'rust zig' || 'rust' }}
           cache: true
@@ -136,8 +142,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Setup mise
-        uses: jdx/mise-action@v4
+        uses: jdx/mise-action@v5
         with:
+          monorepo: false
           install: true
           install_args: rust zig
           cache: true
@@ -159,7 +166,7 @@ jobs:
         run: |
           set -e
           docker run --rm -v ${{ github.workspace }}:/io -w /io alpine:latest sh -c '
-            apk add py3-pip py3-virtualenv
+            apk add py3-pip py3-virtualenv py3-packaging
             python3 -m virtualenv .venv
             source .venv/bin/activate
             pip install theopendictionary --no-index --find-links dist --force-reinstall
@@ -174,7 +181,7 @@ jobs:
           distro: alpine_latest
           githubToken: ${{ github.token }}
           install: |
-            apk add py3-virtualenv
+            apk add py3-virtualenv py3-packaging
           run: |
             set -e
             python3 -m virtualenv .venv
@@ -204,8 +211,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Setup mise
-        uses: jdx/mise-action@v4
+        uses: jdx/mise-action@v5
         with:
+          monorepo: false
           install: false
           cache: true
           experimental: true
@@ -262,8 +270,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Setup mise
-        uses: jdx/mise-action@v4
+        uses: jdx/mise-action@v5
         with:
+          monorepo: false
           install: true
           install_args: rust
           cache: true
@@ -296,8 +305,9 @@ jobs:
     steps:
       - uses: actions/checkout@v6
       - name: Setup mise
-        uses: jdx/mise-action@v4
+        uses: jdx/mise-action@v5
         with:
+          monorepo: false
           install: true
           install_args: rust
           cache: true
