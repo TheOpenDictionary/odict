@@ -1,12 +1,12 @@
 [package]
 description = "A blazingly-fast dictionary file format for human languages"
-edition     = "2021"
-exclude     = ["benches/*", "tests/*"]
-homepage    = "https://odict.org"
-license     = "MIT"
-name        = "odict"
-repository  = "https://github.com/TheOpenDictionary/odict"
-version     = "3.3.0"
+edition = "2021"
+exclude = ["benches/*", "tests/*"]
+homepage = "https://odict.org"
+license = "MIT"
+name = "odict"
+repository = "https://github.com/TheOpenDictionary/odict"
+version = "3.3.0"
 
 [features]
 alias = ["config"]
@@ -49,57 +49,50 @@ tokenize-thai = ["tokenize-latin", "charabia/thai"]
 
 [[bench]]
 harness = false
-name    = "lib"
+name = "lib"
 
 [dependencies]
-brotli = "8.0.4"
+brotli = "9.0.0"
 byteorder = "1.5.0"
-charabia = { version = "0.9.9", optional = true, default-features = false }
-indexmap = { version = "2.14.0", features = ["serde", "rayon"] }
+charabia = { version = "0.10.0", optional = true, default-features = false }
+indexmap = { version = "2.14.2", features = ["serde", "rayon"] }
 petgraph = { version = "0.8.3", default-features = false, features = ["std"] }
-quick-xml = { version = "0.40.1", features = ["serialize"] }
+quick-xml = { version = "0.42.0", features = ["serialize"] }
 rayon = "1.12.0"
-rkyv = { version = "0.8.16", features = ["indexmap-2", "uuid-1"] }
-serde = { version = "1.0.228", features = ["serde_derive"] }
-serde_json = "1.0.150"
+rkyv = { version = "0.8.18", features = ["indexmap-2", "uuid-1"] }
+serde = { version = "1.0.229", features = ["serde_derive"] }
+serde_json = "1.0.151"
 structural-convert = { workspace = true }
-thiserror = "2.0.18"
+thiserror = "2.0.21"
 url = "2.5.8"
-uuid = { version = "1.23.3", features = [
-  "v4",
-  "fast-rng",
-  "macro-diagnostics",
-] }
+uuid = { version = "1.26.1", features = ["v4", "fast-rng", "macro-diagnostics"] }
 
 # feature=markdown
 pulldown-cmark = { version = "0.13.4", optional = true }
 # feature=http
 futures-util = { version = "0.3", optional = true }
-regex = { version = "1.12.4", optional = true }
-reqwest = { version = "0.13.4", optional = true, features = [
-  "rustls",
-  "stream",
-] }
+regex = { version = "1.13.1", optional = true }
+reqwest = { version = "0.13.5", optional = true, features = ["rustls", "stream"] }
 reqwest-middleware = { version = "0.5.2", optional = true }
 reqwest-retry = { version = "0.9.1", optional = true }
 strum = { version = "0.28.0", features = ["derive"] }
 # feature=search
-tantivy = { version = "0.26.1", optional = true }
+tantivy = { version = "0.26.2", optional = true }
 # feature=config
-dirs = { version = "6.0.0", optional = true }
+dirs = { version = "7.0.0", optional = true }
 # feature=sql
-sea-query = { version = "1.0.1", optional = true }
+sea-query = { version = "1.0.2", optional = true }
 
 
 [dev-dependencies]
 criterion = { version = "0.8.2", features = ["async_tokio", "html_reports"] }
-insta     = "1.48.0"
+insta = "1.48.0"
 map-macro = { version = "0.3.0" }
-regex     = "1.12.4"
-tempfile  = "3.27.0"
-tokio     = { version = "1.52.3", features = ["rt", "macros"] }
-wiremock  = "0.6.5"
+regex = "1.13.1"
+tempfile = "3.27.0"
+tokio = { version = "1.53.1", features = ["rt", "macros"] }
+wiremock = "0.6.5"
 
 [lib]
 crate-type = ["cdylib", "staticlib", "lib"]
-name       = "odict"
+name = "odict"
