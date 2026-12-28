@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use anyhow::bail;
 use clap::Args;
@@ -66,8 +66,8 @@ pub async fn graph<'a>(ctx: &mut CLIContext<'a>, args: &GraphArgs) -> anyhow::Re
 
     let mut printed = false;
     for tree in [&lexical, &redirects] {
-        if !tree.edges.is_empty() {
-            tree.print(ctx, &args.term);
+        for line in tree.render(&args.term) {
+            ctx.println(line);
             printed = true;
         }
     }
@@ -84,104 +84,91 @@ enum TreeKind {
     Redirect,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
-struct TreeEdge {
-    parent: String,
-    child: String,
-    detail: Option<String>,
-}
-
+/// The relationships of one kind, as each term's children in the order they
+/// were added.
 #[derive(Debug)]
-struct Tree {
+struct Tree<'a> {
     kind: TreeKind,
-    edges: Vec<TreeEdge>,
+    /// Every term that has children, in order of first appearance.
+    parents: Vec<&'a str>,
+    children: HashMap<&'a str, Vec<(&'a str, Option<String>)>>,
+    /// Where each edge is in its parent's children.
+    edges: HashMap<(&'a str, &'a str), usize>,
+    has_parent: HashSet<&'a str>,
 }
 
-impl Tree {
+impl<'a> Tree<'a> {
     fn new(kind: TreeKind) -> Self {
         Self {
             kind,
-            edges: Vec::new(),
+            parents: Vec::new(),
+            children: HashMap::new(),
+            edges: HashMap::new(),
+            has_parent: HashSet::new(),
         }
     }
 
-    fn add_edge(&mut self, parent: &str, child: &str, detail: Option<String>) {
+    fn add_edge(&mut self, parent: &'a str, child: &'a str, detail: Option<String>) {
         if parent == child {
             return;
         }
-        if let Some(edge) = self
-            .edges
-            .iter_mut()
-            .find(|edge| edge.parent == parent && edge.child == child)
-        {
-            if edge.detail.is_none() {
-                edge.detail = detail;
+        let children = self.children.entry(parent).or_insert_with(|| {
+            self.parents.push(parent);
+            Vec::new()
+        });
+        if let Some(&index) = self.edges.get(&(parent, child)) {
+            let existing = &mut children[index].1;
+            if existing.is_none() {
+                *existing = detail;
             }
             return;
         }
-        self.edges.push(TreeEdge {
-            parent: parent.to_string(),
-            child: child.to_string(),
-            detail,
-        });
+        self.edges.insert((parent, child), children.len());
+        children.push((child, detail));
+        self.has_parent.insert(child);
     }
 
-    fn roots(&self) -> Vec<&str> {
-        let mut roots = Vec::new();
-        for edge in &self.edges {
-            if !roots.contains(&edge.parent.as_str())
-                && !self
-                    .edges
-                    .iter()
-                    .any(|candidate| candidate.child == edge.parent)
-            {
-                roots.push(edge.parent.as_str());
-            }
-        }
-        if roots.is_empty() {
-            self.edges
-                .first()
-                .map(|edge| vec![edge.parent.as_str()])
-                .unwrap_or_default()
-        } else {
-            roots
-        }
-    }
-
-    fn print(&self, ctx: &mut CLIContext<'_>, selected: &str) {
+    /// The lines of the tree. Terms without a parent come first, followed by
+    /// any that can only be reached through a cycle.
+    fn render(&self, selected: &str) -> Vec<String> {
+        let mut lines = Vec::new();
         let mut expanded = HashSet::new();
-        for root in self.roots() {
-            ctx.println(self.format_term(root, selected));
-            expanded.insert(root.to_string());
-            let mut path = HashSet::from([root.to_string()]);
-            self.print_children(ctx, root, selected, "", &mut path, &mut expanded);
+        let roots = self
+            .parents
+            .iter()
+            .filter(|parent| !self.has_parent.contains(*parent));
+        for &start in roots.chain(&self.parents) {
+            if !expanded.insert(start) {
+                continue;
+            }
+            lines.push(self.format_term(start, selected));
+            let mut path = HashSet::from([start]);
+            self.render_children(start, selected, "", &mut path, &mut expanded, &mut lines);
         }
+        lines
     }
 
-    fn print_children(
+    fn render_children(
         &self,
-        ctx: &mut CLIContext<'_>,
-        parent: &str,
+        parent: &'a str,
         selected: &str,
         prefix: &str,
-        path: &mut HashSet<String>,
-        expanded: &mut HashSet<String>,
+        path: &mut HashSet<&'a str>,
+        expanded: &mut HashSet<&'a str>,
+        lines: &mut Vec<String>,
     ) {
-        let children = self
-            .edges
-            .iter()
-            .filter(|edge| edge.parent == parent)
-            .collect::<Vec<_>>();
-        for (index, edge) in children.iter().enumerate() {
+        let Some(children) = self.children.get(parent) else {
+            return;
+        };
+        for (index, (child, detail)) in children.iter().enumerate() {
             let last = index + 1 == children.len();
             let connector = if last { "└── " } else { "├── " };
-            let detail = edge
-                .detail
+            let detail = detail
                 .as_ref()
                 .map(|detail| format!(" {}", style(format!("({detail})")).dim()))
                 .unwrap_or_default();
-            let cycle = path.contains(&edge.child);
-            let repeated = expanded.contains(&edge.child);
+            let cycle = path.contains(child);
+            let repeated = expanded.contains(child);
             let suffix = if cycle {
                 format!(" {}", style("(cycle)").dim())
             } else if repeated {
@@ -189,19 +176,19 @@ impl Tree {
             } else {
                 String::new()
             };
-            ctx.println(format!(
+            lines.push(format!(
                 "{prefix}{connector}{}{detail}{suffix}",
-                self.format_term(&edge.child, selected)
+                self.format_term(child, selected)
             ));
 
             if cycle || repeated {
                 continue;
             }
-            expanded.insert(edge.child.clone());
-            path.insert(edge.child.clone());
+            expanded.insert(child);
+            path.insert(child);
             let child_prefix = format!("{prefix}{}", if last { "    " } else { "│   " });
-            self.print_children(ctx, &edge.child, selected, &child_prefix, path, expanded);
-            path.remove(&edge.child);
+            self.render_children(child, selected, &child_prefix, path, expanded, lines);
+            path.remove(child);
         }
     }
 
@@ -222,32 +209,45 @@ impl Tree {
 mod tests {
     use super::*;
 
+    fn plain(tree: &Tree<'_>) -> Vec<String> {
+        tree.render("")
+            .iter()
+            .map(|line| console::strip_ansi_codes(line).into_owned())
+            .collect()
+    }
+
     #[test]
     fn combines_form_and_lemma_into_one_tree_edge() {
         let mut tree = Tree::new(TreeKind::Lexical);
         tree.add_edge("run", "ran", Some("inflection; tags: past".into()));
         tree.add_edge("run", "ran", None);
 
-        assert_eq!(
-            tree.edges,
-            vec![TreeEdge {
-                parent: "run".into(),
-                child: "ran".into(),
-                detail: Some("inflection; tags: past".into()),
-            }]
-        );
+        assert_eq!(plain(&tree), ["run", "└── ran (inflection; tags: past)"]);
     }
 
     #[test]
-    fn finds_semantic_tree_roots() {
+    fn starts_from_the_terms_without_a_parent() {
         let mut lexical = Tree::new(TreeKind::Lexical);
         lexical.add_edge("move", "run", None);
         lexical.add_edge("run", "ran", None);
-        assert_eq!(lexical.roots(), vec!["move"]);
+        assert_eq!(plain(&lexical), ["move", "└── run", "    └── ran"]);
 
         let mut redirects = Tree::new(TreeKind::Redirect);
         redirects.add_edge("sprint", "run", None);
         redirects.add_edge("dash", "sprint", None);
-        assert_eq!(redirects.roots(), vec!["dash"]);
+        assert_eq!(plain(&redirects), ["dash", "└── sprint", "    └── run"]);
+    }
+
+    #[test]
+    fn shows_terms_that_are_only_part_of_a_cycle() {
+        let mut tree = Tree::new(TreeKind::Lexical);
+        tree.add_edge("s", "t", None);
+        tree.add_edge("y", "x", None);
+        tree.add_edge("x", "y", None);
+
+        assert_eq!(
+            plain(&tree),
+            ["s", "└── t", "y", "└── x", "    └── y (cycle)"]
+        );
     }
 }
