@@ -207,7 +207,7 @@ index ahead of time with `index()` to avoid the startup cost on first search.
 | ---------------------- | ----------------------- | --------------------------- |
 | **Matches against**    | Entry terms (headwords) | Definition text             |
 | **Requires index**     | No                      | Yes                         |
-| **Speed**              | O(1) per term           | Depends on index size       |
+| **Speed**              | O(log n) per term       | Depends on index size       |
 | **Use case**           | You know the exact word | You're searching by meaning |
 | **Supports splitting** | Yes                     | No                          |
 | **Supports follow**    | Yes                     | No                          |

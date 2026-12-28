@@ -82,6 +82,12 @@ attribute:
 
 When looking up "ran" with the `follow` option enabled, ODict will resolve the cross-reference and return the "run" entry.
 
+A term can only have one entry. Compiling fails if two entries share a term, so put a headword's unrelated meanings in separate `<ety>` elements of
+the same entry.
+
+A `see` attribute, a `lemma` attribute, or a `<form>` can name a term that has no entry of its own. The dictionary still compiles, and the compiler
+warns about each such reference. Pass `--strict` to [`odict compile`](/cli/reference/) to make it fail instead.
+
 Use `rank` on an entry when you have frequency data. Lower or higher rank semantics are up to the source dictionary, but ODict exposes `min_rank` and
 `max_rank` in the language bindings so applications can normalize the values.
 
