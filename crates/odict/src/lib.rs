@@ -27,6 +27,7 @@ mod intern;
 mod link;
 mod load;
 mod odict;
+mod terms;
 
 pub mod format;
 pub mod fs;

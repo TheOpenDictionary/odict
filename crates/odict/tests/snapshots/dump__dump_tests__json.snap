@@ -7,6 +7,87 @@ expression: dumped
   "name": "Example Dictionary 1",
   "entries": [
     {
+      "term": "cat",
+      "etymologies": [
+        {
+          "description": "Latin root",
+          "senses": [
+            {
+              "pos": "n",
+              "definitions": [
+                {
+                  "type": "definition",
+                  "value": "a cat",
+                  "examples": [
+                    {
+                      "value": "There goes a cat!"
+                    }
+                  ],
+                  "notes": [
+                    {
+                      "value": "Some definition note",
+                      "examples": [
+                        {
+                          "value": "Some example"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "term": "dog",
+      "etymologies": [
+        {
+          "description": "Latin root",
+          "senses": [
+            {
+              "pos": "un",
+              "definitions": [
+                {
+                  "type": "definition",
+                  "value": "a dog"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "term": "poo",
+      "etymologies": [
+        {
+          "description": "Latin root",
+          "senses": [
+            {
+              "pos": "un",
+              "definitions": [
+                {
+                  "type": "group",
+                  "description": "A number of verb senses",
+                  "definitions": [
+                    {
+                      "value": "crap, shit"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "term": "ran",
+      "see_also": "run"
+    },
+    {
       "term": "run",
       "rank": 100,
       "etymologies": [
@@ -84,87 +165,6 @@ expression: dumped
                 {
                   "type": "definition",
                   "value": "A group of fish that migrate, or ascend a river for the purpose of spawning."
-                }
-              ]
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "term": "poo",
-      "etymologies": [
-        {
-          "description": "Latin root",
-          "senses": [
-            {
-              "pos": "un",
-              "definitions": [
-                {
-                  "type": "group",
-                  "description": "A number of verb senses",
-                  "definitions": [
-                    {
-                      "value": "crap, shit"
-                    }
-                  ]
-                }
-              ]
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "term": "dog",
-      "etymologies": [
-        {
-          "description": "Latin root",
-          "senses": [
-            {
-              "pos": "un",
-              "definitions": [
-                {
-                  "type": "definition",
-                  "value": "a dog"
-                }
-              ]
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "term": "ran",
-      "see_also": "run"
-    },
-    {
-      "term": "cat",
-      "etymologies": [
-        {
-          "description": "Latin root",
-          "senses": [
-            {
-              "pos": "n",
-              "definitions": [
-                {
-                  "type": "definition",
-                  "value": "a cat",
-                  "examples": [
-                    {
-                      "value": "There goes a cat!"
-                    }
-                  ],
-                  "notes": [
-                    {
-                      "value": "Some definition note",
-                      "examples": [
-                        {
-                          "value": "Some example"
-                        }
-                      ]
-                    }
-                  ]
                 }
               ]
             }

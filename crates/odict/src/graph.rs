@@ -1,12 +1,11 @@
 //! Compiled dictionaries, read as a graph of terms.
 //!
-//! An `.odict` file keeps every term once, in one list, and stores entries as
-//! the same structs that are read from XML. Every term is a node. A term that an
-//! entry refers to but that has no entry of its own is a stub: a node with a
-//! name and nothing else. Every `see`, `lemma` and form is a link, stored as the
-//! distance from the entry that holds it to its target.
+//! An `.odict` file keeps every term once, in one sorted list, and stores
+//! entries as the same structs that are read from XML. Every term is a node. A
+//! term that an entry refers to but that has no entry of its own is a stub: a
+//! node with a name and nothing else. Every `see`, `lemma` and form is a link,
+//! stored as the distance from the entry that holds it to its target.
 
-use indexmap::IndexSet;
 use rkyv::{
     api::{deserialize_using, serialize_using},
     rancor::Source,
@@ -16,10 +15,11 @@ use rkyv::{
 };
 
 use crate::{
-    intern::{Intern, Interner, InterningAdapter},
+    intern::{Interner, InterningAdapter},
     link::{InvalidLink, LinkingAdapter, Resolving},
     preview::PreviewOptions,
     schema::{ArchivedEntry, ArchivedEntryRef, Dictionary, Entry, EntrySet, FormKind, ID},
+    terms::Terms,
     Error, Result,
 };
 
@@ -51,11 +51,9 @@ pub enum Relation {
 #[derive(rkyv::Archive, rkyv::Serialize)]
 pub struct Compiled<'a> {
     pub id: ID,
-    #[rkyv(with = Map<Intern>)]
     pub name: Option<String>,
-    /// Every term. Entries keep their source order, and each stub follows the
-    /// entry that first refers to it, so that related terms stay close.
-    pub(crate) terms: IndexSet<String>,
+    /// Every term, sorted: those with entries and the stubs.
+    pub(crate) terms: Terms,
     /// The entry for each of `terms`, in the same order. Stubs have none.
     #[rkyv(with = Map<MapNiche<InlineAsBox>>)]
     pub(crate) nodes: Vec<Option<&'a Entry>>,
@@ -92,8 +90,7 @@ impl<'a> EntryView<'a> {
     /// The name of the term that one of this entry's links points to.
     pub fn term_at(&self, link: &ArchivedEntryRef) -> Result<&'a str> {
         self.target(link)
-            .and_then(|node| self.dictionary.terms.get_index(node))
-            .map(|term| term.as_str())
+            .and_then(|node| self.dictionary.terms.get(node))
             .ok_or_else(invalid_link)
     }
 
@@ -129,12 +126,17 @@ impl<'a> EntryView<'a> {
         self.entry.preview(options)
     }
 
-    /// The term to continue with when following redirects.
-    pub(crate) fn redirect_target(&self) -> Result<Option<&'a str>> {
+    /// The term to continue with when following redirects, and its entry if
+    /// it has one.
+    pub(crate) fn redirect(&self) -> Result<Option<(&'a str, Option<EntryView<'a>>)>> {
+        let Some(link) = self.entry.see_also.as_ref() else {
+            return Ok(None);
+        };
         if !self.entry.etymologies.is_empty() {
             return Ok(None);
         }
-        Ok(self.see_also()?.filter(|term| !term.is_empty()))
+        let term = self.term_at(link)?;
+        Ok((!term.is_empty()).then(|| (term, self.entry_at(link))))
     }
 
     pub fn deserialize(&self) -> Result<Entry> {
@@ -181,43 +183,40 @@ impl<E: Source> Resolving<E> for Names<'_> {
         let entry = &self.0;
         let term = entry
             .at_distance(distance)
-            .and_then(|node| entry.dictionary.terms.get_index(node));
+            .and_then(|node| entry.dictionary.terms.get(node));
         match term {
-            Some(term) => Ok(term.as_str()),
+            Some(term) => Ok(term),
             None => rkyv::rancor::fail!(InvalidLink),
         }
     }
 }
 
-/// Lists every term of a dictionary: entries in source order, and each stub
-/// right after the entry that first refers to it.
-fn terms(dictionary: &Dictionary) -> IndexSet<String> {
-    let mut terms = IndexSet::with_capacity(dictionary.entries.len());
+/// Lists every term of a dictionary, sorted.
+fn terms(dictionary: &Dictionary) -> Vec<&str> {
+    let mut terms: Vec<&str> = Vec::with_capacity(dictionary.entries.len());
     for entry in dictionary.entries.iter() {
-        terms.insert(entry.term.clone());
-        for term in entry.references() {
-            if !dictionary.entries.contains(term.as_ref()) {
-                terms.insert(term.to_string());
-            }
-        }
+        terms.push(entry.term.as_str());
+        terms.extend(entry.references().map(|term| term.as_ref()));
     }
+    terms.sort_unstable();
+    terms.dedup();
     terms
 }
 
 /// Serializes a dictionary as the content of an `.odict` file.
 pub(crate) fn serialize(dictionary: &Dictionary) -> Result<AlignedVec> {
     let terms = terms(dictionary);
-    let nodes = terms
-        .iter()
-        .map(|term| dictionary.entries.get(term.as_str()))
-        .collect();
     let compiled = Compiled {
         id: dictionary.id.clone(),
         name: dictionary.name.clone(),
-        terms,
-        nodes,
+        terms: Terms::new(terms.iter().copied())
+            .ok_or_else(|| Error::Other("the dictionary has too many terms".into()))?,
+        nodes: terms
+            .iter()
+            .map(|term| dictionary.entries.get(*term))
+            .collect(),
     };
-    let position_of = |term: &str| u32::try_from(compiled.terms.get_index_of(term)?).ok();
+    let position_of = |term: &str| u32::try_from(terms.binary_search(&term).ok()?).ok();
 
     let archive = with_arena(|arena| {
         let mut serializer = LinkingAdapter::new(
@@ -258,7 +257,15 @@ fn invalid_link() -> Error {
 impl ArchivedDictionary {
     /// Iterates over every entry, in source order.
     pub fn iter_entries(&self) -> impl Iterator<Item = EntryView<'_>> {
-        (0..self.nodes.len()).filter_map(move |node| self.entry_at_node(node))
+        let nodes = self.terms.iter().zip(self.nodes.iter()).enumerate();
+        nodes.filter_map(move |(node, (term, entry))| {
+            Some(EntryView {
+                term,
+                dictionary: self,
+                node,
+                entry: entry.as_ref()?.get(),
+            })
+        })
     }
 
     pub fn entry_count(&self) -> usize {
@@ -270,13 +277,17 @@ impl ArchivedDictionary {
     /// For case-insensitive matching and redirects, see the
     /// [`lookup`](crate::core::lookup) module.
     pub fn resolve(&self, term: &str) -> Option<EntryView<'_>> {
-        self.entry_at_node(self.terms.get_index_of(term)?)
+        self.entry_at_node(self.position(term)?)
+    }
+
+    fn position(&self, term: &str) -> Option<usize> {
+        self.terms.position(term)
     }
 
     fn entry_at_node(&self, node: usize) -> Option<EntryView<'_>> {
         let entry = self.nodes.get(node)?.as_ref()?;
         Some(EntryView {
-            term: self.terms.get_index(node)?.as_str(),
+            term: self.terms.get(node)?,
             dictionary: self,
             node,
             entry,
@@ -301,7 +312,7 @@ impl ArchivedDictionary {
     ///
     /// Files don't store incoming links, so this reads the whole dictionary.
     pub fn connected_relationships(&self, term: &str) -> Result<Option<Vec<TermRelationship<'_>>>> {
-        let Some(start) = self.terms.get_index_of(term) else {
+        let Some(start) = self.position(term) else {
             return Ok(None);
         };
 
@@ -375,7 +386,7 @@ mod tests {
     }
 
     #[test]
-    fn stubs_follow_the_entry_that_first_refers_to_them() {
+    fn terms_are_sorted_and_include_stubs() {
         let compiled = build(
             r#"<dictionary>
                 <entry term="run">
@@ -386,11 +397,10 @@ mod tests {
             </dictionary>"#,
         );
         let dictionary = compiled.contents().unwrap();
-        let terms = dictionary.terms.iter().map(|term| term.as_str());
 
         assert_eq!(
-            terms.collect::<Vec<_>>(),
-            ["run", "move", "running", "ran", "sprint"]
+            dictionary.terms.iter().collect::<Vec<_>>(),
+            ["move", "ran", "run", "running", "sprint"]
         );
         assert_eq!(dictionary.entry_count(), 3);
         assert_eq!(dictionary.lexicon(), ["ran", "run", "sprint"]);

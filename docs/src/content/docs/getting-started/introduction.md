@@ -47,8 +47,8 @@ flowchart TB
   signature ~~~ versionLength ~~~ version ~~~ contentLength ~~~ content
 ```
 
-The content stores a dictionary as a graph. Each term is a node and is stored once. A term has at most one entry, and each `see`, `lemma`, and `form`
-reference is a link to another term, stored as the distance to it. A term that is referred to but has no entry of its own is kept as a stub: a name
+The content stores a dictionary as a graph. Each term is a node and is stored once, in a sorted list that lookups search. A term has at most one
+entry, and each `see`, `lemma`, and `form` reference is a link to another term, stored as the distance to it. A term that is referred to but has no entry of its own is kept as a stub: a name
 that entries can link to, but that can't be looked up.
 
 :::caution

@@ -430,30 +430,11 @@ Returns Some(LookupResult) on a match, or None if not found."#]
 
                 // Try exact match first
                 if let Some(entry) = self.resolve(query) {
-                    // Entries with etymologies are never treated as redirects
-                    if *follow {
-                        if let Some(also) = entry.redirect_target()? {
-                            // Recursively follow the redirect
-                            let result = self.find_entry(
-                                follow,
-                                insensitive,
-                                also,
-                                directed_from.or(Some(entry)),
-                                path,
-                            );
-
-                            path.pop();
-
-                            return result;
-                        }
-                    }
+                    let result = self.follow_entry(follow, insensitive, entry, directed_from, path);
 
                     path.pop();
 
-                    return Ok(Some(LookupResult {
-                        entry,
-                        directed_from,
-                    }));
+                    return result;
                 }
 
                 // If insensitive flag is true and exact match failed, try with lowercase
@@ -475,6 +456,53 @@ Returns Some(LookupResult) on a match, or None if not found."#]
                 path.pop();
 
                 Ok(None)
+            }
+
+            #[doc = r#"Follows an entry's redirect, if it has one and `follow` is set.
+
+`path` holds the terms that led to the entry, the entry's own term included."#]
+            fn follow_entry<'a>(
+                &'a self,
+                follow: &bool,
+                insensitive: &bool,
+                entry: $ret,
+                directed_from: Option<$ret>,
+                path: &mut Vec<String>,
+            ) -> crate::Result<Option<LookupResult<$ret>>> {
+                // Entries with etymologies are never treated as redirects
+                let redirect = match follow {
+                    true => self.redirect(entry)?,
+                    false => None,
+                };
+
+                let Some((also, target)) = redirect else {
+                    return Ok(Some(LookupResult {
+                        entry,
+                        directed_from,
+                    }));
+                };
+
+                let directed_from = directed_from.or(Some(entry));
+
+                // The target isn't known yet, or has no entry under this exact
+                // name, so look it up
+                let Some(target) = target else {
+                    return self.find_entry(follow, insensitive, also, directed_from, path);
+                };
+
+                if path.iter().any(|term| term == also) {
+                    let mut chain = path.clone();
+                    chain.push(also.to_string());
+                    return Err(crate::Error::RedirectLoop(chain.join(" -> ")));
+                }
+
+                path.push(also.to_string());
+
+                let result = self.follow_entry(follow, insensitive, target, directed_from, path);
+
+                path.pop();
+
+                result
             }
 
             fn perform_split<'a>(
@@ -616,6 +644,27 @@ let results = archived.lookup(&queries, options)?;
 
 lookup!(Dictionary, &'a Entry);
 lookup!(ArchivedDictionary, EntryView<'a>);
+
+impl Dictionary {
+    /// The term an entry redirects to. Its entry has to be looked up.
+    fn redirect<'a>(
+        &'a self,
+        entry: &'a Entry,
+    ) -> crate::Result<Option<(&'a str, Option<&'a Entry>)>> {
+        Ok(entry.redirect_target()?.map(|term| (term, None)))
+    }
+}
+
+impl ArchivedDictionary {
+    /// The term an entry redirects to, with its entry if it has one. A compiled
+    /// entry links to its target, so nothing has to be looked up.
+    fn redirect<'a>(
+        &'a self,
+        entry: EntryView<'a>,
+    ) -> crate::Result<Option<(&'a str, Option<EntryView<'a>>)>> {
+        entry.redirect()
+    }
+}
 
 #[cfg(test)]
 mod tests {
