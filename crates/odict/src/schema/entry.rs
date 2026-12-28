@@ -43,7 +43,10 @@ serializable! {
   #[derive(Default)]
   #[serde(rename = "entry")]
   pub struct Entry {
+    /// Stored in the same pool as the references to it, so that a term's name
+    /// is only stored once.
     #[serde(rename = "@term")]
+    #[rkyv(with = crate::intern::Intern)]
     pub term: String,
 
     #[serde(rename = "@see")]
@@ -77,6 +80,18 @@ impl AsRef<Entry> for Entry {
 }
 
 impl Borrow<str> for Entry {
+    fn borrow(&self) -> &str {
+        self.term.as_str()
+    }
+}
+
+impl Hash for ArchivedEntry {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.term.as_str().hash(state);
+    }
+}
+
+impl Borrow<str> for ArchivedEntry {
     fn borrow(&self) -> &str {
         self.term.as_str()
     }

@@ -43,10 +43,7 @@
 
 #[cfg(feature = "markdown")]
 use crate::md::to_text;
-use crate::{
-    graph::ArchivedEntryPayload,
-    schema::{ArchivedDefinitionType, DefinitionType, Entry},
-};
+use crate::schema::{ArchivedDefinitionType, ArchivedEntry, DefinitionType, Entry};
 
 /// Configuration options for generating entry previews.
 ///
@@ -178,4 +175,4 @@ macro_rules! preview {
 }
 
 preview!(Entry, DefinitionType);
-preview!(ArchivedEntryPayload, ArchivedDefinitionType);
+preview!(ArchivedEntry, ArchivedDefinitionType);

@@ -1,9 +1,6 @@
-use rkyv::util::AlignedVec;
-
 use std::{ffi::OsStr, path::PathBuf};
 
 use rayon::iter::{IntoParallelRefIterator, ParallelIterator};
-use rkyv::access_unchecked;
 use tantivy::schema::Value;
 use tantivy::TantivyDocument;
 use tantivy::{
@@ -11,7 +8,7 @@ use tantivy::{
 };
 
 use crate::{
-    graph::ArchivedDictionary,
+    graph::{ArchivedDictionary, EntryView},
     schema::{Dictionary, Entry},
 };
 
@@ -20,7 +17,7 @@ use super::index::IndexOptions;
 
 use super::{
     index::get_default_index_dir,
-    schema::{FIELD_BUFFER, FIELD_DEFINITIONS, FIELD_TERM},
+    schema::{FIELD_DEFINITIONS, FIELD_TERM},
 };
 
 pub struct SearchOptions {
@@ -118,31 +115,44 @@ macro_rules! search {
                 let entries = top_docs
                     .par_iter()
                     .filter(|(score, _)| score >= &(opts.threshold as f32))
-                    .map(|(_, doc_address)| -> Entry {
-                        let retrieved_doc: TantivyDocument = searcher.doc(*doc_address).unwrap();
+                    .map(|(_, doc_address)| -> crate::Result<Option<Entry>> {
+                        let document: TantivyDocument = searcher.doc(*doc_address)?;
+                        let term = document
+                            .get_first(*FIELD_TERM)
+                            .and_then(|term| term.as_str());
 
-                        let bytes = retrieved_doc
-                            .get_first(*FIELD_BUFFER)
-                            .unwrap()
-                            .as_bytes()
-                            .unwrap();
-
-                        let mut aligned_vec = AlignedVec::<4096>::new();
-
-                        aligned_vec.extend_from_slice(bytes);
-
-                        let archive = unsafe {
-                            access_unchecked::<crate::schema::ArchivedEntry>(&aligned_vec)
-                        };
-
-                        archive.deserialize().unwrap()
+                        // The index only stores terms. One that was built from
+                        // another version of the dictionary can name a term
+                        // that is no longer here.
+                        term.and_then(|term| self.resolve(term))
+                            .map(|entry| entry.to_entry())
+                            .transpose()
                     })
+                    .collect::<crate::Result<Vec<_>>>()?
+                    .into_iter()
+                    .flatten()
                     .collect();
 
                 Ok(entries)
             }
         }
     };
+}
+
+trait ToEntry {
+    fn to_entry(&self) -> crate::Result<Entry>;
+}
+
+impl ToEntry for &Entry {
+    fn to_entry(&self) -> crate::Result<Entry> {
+        Ok((*self).clone())
+    }
+}
+
+impl ToEntry for EntryView<'_> {
+    fn to_entry(&self) -> crate::Result<Entry> {
+        self.deserialize()
+    }
 }
 
 search!(Dictionary);

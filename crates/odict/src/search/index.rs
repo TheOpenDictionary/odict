@@ -2,14 +2,12 @@ use std::{ffi::OsStr, fs::create_dir_all, fs::remove_dir_all, path::PathBuf};
 use tantivy::{doc, tokenizer::TextAnalyzer, Index};
 
 use crate::{
-    config::DEFAULT_CONFIG_DIR,
-    graph::{ArchivedDictionary, EntryView},
-    preview::PreviewOptions,
+    config::DEFAULT_CONFIG_DIR, graph::ArchivedDictionary, preview::PreviewOptions,
     schema::Dictionary,
 };
 
 use super::constants::{CUSTOM_TOKENIZER, DEFAULT_TOKENIZER};
-use super::schema::{FIELD_BUFFER, FIELD_DEFINITIONS, FIELD_TERM, SCHEMA};
+use super::schema::{FIELD_DEFINITIONS, FIELD_TERM, SCHEMA};
 
 pub type IndexItemCallback = dyn Fn(usize, &str) + Send + Sync;
 
@@ -106,8 +104,7 @@ macro_rules! index {
                 let term: &str = entry.term.as_ref();
                 let document = doc!(
                   *FIELD_TERM => term,
-                  *FIELD_DEFINITIONS => entry.preview(PreviewOptions::default()),
-                  *FIELD_BUFFER => entry.serialize()?
+                  *FIELD_DEFINITIONS => entry.preview(PreviewOptions::default())
                 );
 
                 if index_writer.add_document(document).is_ok() {
@@ -123,16 +120,6 @@ macro_rules! index {
         }
     }
     };
-}
-
-trait SerializeEntry {
-    fn serialize(&self) -> crate::Result<Vec<u8>>;
-}
-
-impl SerializeEntry for EntryView<'_> {
-    fn serialize(&self) -> crate::Result<Vec<u8>> {
-        self.deserialize()?.serialize()
-    }
 }
 
 index!(Dictionary);
