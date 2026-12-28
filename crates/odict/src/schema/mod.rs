@@ -37,5 +37,3 @@ pub use self::pronunciation::*;
 pub use self::pronunciation_kind::*;
 pub use self::sense::*;
 pub use self::translation::*;
-
-pub use crate::graph::ArchivedDictionary;

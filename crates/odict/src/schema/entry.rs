@@ -40,7 +40,10 @@ serializable! {
   #[derive(Default)]
   #[serde(rename = "entry")]
   pub struct Entry {
+    // This has to stay the first field: `Headword` marks where the entry's
+    // links start from.
     #[serde(rename = "@term")]
+    #[rkyv(with = crate::link::Headword)]
     pub term: String,
 
     #[serde(rename = "@see")]

@@ -1,24 +1,31 @@
 //! Compiled dictionaries, read as a graph of terms.
 //!
 //! An `.odict` file stores the same structs that are read from XML. Every term
-//! is a node. The terms with an entry come first, in source order, followed by
-//! the stubs: terms that an entry refers to but that have no entry of their own.
-//! A `see`, `lemma` or form is a link, stored as the position of its target.
+//! is a node, and every `see`, `lemma` and form is a [`Link`] to another term.
+//! A link to a term with an entry stores how many entries away it is. A term
+//! that is referred to but has no entry is a stub, and a link to one stores its
+//! name.
+
+use std::collections::HashMap;
 
 use rkyv::{
     api::{deserialize_using, serialize_using},
     rancor::Source,
     ser::Serializer,
     util::{with_arena, AlignedVec},
-    with::Inline,
 };
 
 use crate::{
-    intern::{Intern, Interner, InterningAdapter},
-    link::{LinkingAdapter, Resolving, UnknownTerm},
+    intern::{Interner, InterningAdapter},
+    link::{InvalidLink, LinkingAdapter, Resolving},
     preview::PreviewOptions,
-    schema::{ArchivedEntry, ArchivedEntryRef, Dictionary, Entry, EntrySet, FormKind, ID},
+    schema::{ArchivedEntry, ArchivedEntryRef, Dictionary, Entry, EntrySet, FormKind},
     Error, Result,
+};
+
+pub use crate::{
+    link::{ArchivedLink, Link},
+    schema::ArchivedDictionary,
 };
 
 /// Identifies the archive layout, and precedes the archive in the payload of
@@ -43,24 +50,6 @@ pub enum Relation {
     },
 }
 
-/// What an `.odict` file stores: a dictionary and its stubs.
-///
-/// It borrows the entries, so compiling doesn't copy them.
-#[derive(rkyv::Archive, rkyv::Serialize)]
-pub struct Compiled<'a> {
-    pub id: ID,
-    #[rkyv(with = rkyv::with::Map<Intern>)]
-    pub name: Option<String>,
-    #[rkyv(with = Inline)]
-    pub(crate) entries: &'a EntrySet,
-    /// The terms that are referred to but have no entry. Links count them
-    /// after the entries.
-    pub(crate) stubs: Vec<String>,
-}
-
-/// A compiled dictionary, as it is stored.
-pub type ArchivedDictionary = ArchivedCompiled<'static>;
-
 /// An entry in a compiled dictionary.
 ///
 /// A stored entry refers to other terms by position, which only its dictionary
@@ -70,6 +59,8 @@ pub type ArchivedDictionary = ArchivedCompiled<'static>;
 pub struct EntryView<'a> {
     pub term: &'a str,
     dictionary: &'a ArchivedDictionary,
+    /// Where the entry is among the dictionary's entries.
+    position: usize,
     entry: &'a ArchivedEntry,
 }
 
@@ -80,12 +71,43 @@ impl std::fmt::Debug for EntryView<'_> {
 }
 
 impl<'a> EntryView<'a> {
-    fn new(dictionary: &'a ArchivedDictionary, entry: &'a ArchivedEntry) -> Self {
+    fn new(dictionary: &'a ArchivedDictionary, position: usize, entry: &'a ArchivedEntry) -> Self {
         Self {
             term: entry.term.as_str(),
             dictionary,
+            position,
             entry,
         }
+    }
+
+    /// The name of the term that one of this entry's links points to.
+    pub fn term_at(&self, link: &'a ArchivedEntryRef) -> Result<&'a str> {
+        match &link.0 {
+            ArchivedLink::Stub(term) => Ok(term.as_str()),
+            ArchivedLink::Entry(_) => match self.entry_at(link)? {
+                Some(entry) => Ok(entry.term),
+                None => Err(invalid_link()),
+            },
+        }
+    }
+
+    /// Follows one of this entry's links to its entry, without looking the
+    /// term up. Returns `None` if the link points to a stub.
+    pub fn entry_at(&self, link: &ArchivedEntryRef) -> Result<Option<EntryView<'a>>> {
+        let ArchivedLink::Entry(distance) = &link.0 else {
+            return Ok(None);
+        };
+        self.at_distance(distance.to_native())
+            .map(Some)
+            .ok_or_else(invalid_link)
+    }
+
+    fn at_distance(&self, distance: i32) -> Option<EntryView<'a>> {
+        let target = self
+            .position
+            .checked_add_signed(isize::try_from(distance).ok()?)?;
+        let entry = self.dictionary.entries.get_index(target)?;
+        Some(EntryView::new(self.dictionary, target, entry))
     }
 
     pub fn rank(&self) -> Option<u32> {
@@ -97,7 +119,7 @@ impl<'a> EntryView<'a> {
         self.entry
             .see_also
             .as_ref()
-            .map(|link| self.dictionary.term_at(link))
+            .map(|link| self.term_at(link))
             .transpose()
     }
 
@@ -114,7 +136,7 @@ impl<'a> EntryView<'a> {
     }
 
     pub fn deserialize(&self) -> Result<Entry> {
-        deserialize_using::<Entry, _, rkyv::rancor::Error>(self.entry, &mut Names(self.dictionary))
+        deserialize_using::<Entry, _, rkyv::rancor::Error>(self.entry, &mut Names(*self))
             .map_err(|e| Error::Deserialize(e.to_string()))
     }
 
@@ -145,34 +167,23 @@ impl<'a> EntryView<'a> {
     }
 }
 
-/// Turns positions back into names when entries are deserialized.
-struct Names<'a>(&'a ArchivedDictionary);
+/// Turns an entry's links back into names when it is deserialized.
+struct Names<'a>(EntryView<'a>);
 
 impl<E: Source> Resolving<E> for Names<'_> {
-    fn term(&self, link: u32) -> std::result::Result<&str, E> {
-        match self.0.term_at_position(link as usize) {
-            Some(term) => Ok(term),
-            None => rkyv::rancor::fail!(UnknownTerm),
+    fn term(&self, distance: i32) -> std::result::Result<&str, E> {
+        match self.0.at_distance(distance) {
+            Some(entry) => Ok(entry.term),
+            None => rkyv::rancor::fail!(InvalidLink),
         }
     }
 }
 
 /// Serializes a dictionary as the content of an `.odict` file.
 pub(crate) fn serialize(dictionary: &Dictionary) -> Result<AlignedVec> {
-    let stubs = dictionary.stubs();
-    let entries = dictionary.entries.len();
     let position_of = |term: &str| {
-        let position = match dictionary.entries.get_index_of(term) {
-            Some(entry) => entry,
-            None => entries + stubs.get_index_of(term)?,
-        };
+        let position = dictionary.entries.get_index_of(term)?;
         u32::try_from(position).ok()
-    };
-    let compiled = Compiled {
-        id: dictionary.id.clone(),
-        name: dictionary.name.clone(),
-        entries: &dictionary.entries,
-        stubs: stubs.iter().map(|term| term.to_string()).collect(),
     };
 
     let archive = with_arena(|arena| {
@@ -183,7 +194,7 @@ pub(crate) fn serialize(dictionary: &Dictionary) -> Result<AlignedVec> {
             ),
             position_of,
         );
-        serialize_using::<_, rkyv::rancor::Error>(&compiled, &mut serializer)?;
+        serialize_using::<_, rkyv::rancor::Error>(dictionary, &mut serializer)?;
         Ok(serializer.into_serializer().into_serializer().into_writer())
     })
     .map_err(Error::InvalidBuffer)?;
@@ -216,7 +227,8 @@ impl ArchivedDictionary {
     pub fn iter_entries(&self) -> impl Iterator<Item = EntryView<'_>> {
         self.entries
             .iter()
-            .map(move |entry| EntryView::new(self, entry))
+            .enumerate()
+            .map(move |(position, entry)| EntryView::new(self, position, entry))
     }
 
     pub fn entry_count(&self) -> usize {
@@ -229,31 +241,8 @@ impl ArchivedDictionary {
     /// [`lookup`](crate::core::lookup) module.
     pub fn resolve(&self, term: &str) -> Option<EntryView<'_>> {
         self.entries
-            .get(term)
-            .map(|entry| EntryView::new(self, entry))
-    }
-
-    /// The name of the term a link points to.
-    pub fn term_at(&self, link: &ArchivedEntryRef) -> Result<&str> {
-        self.term_at_position(link.position())
-            .ok_or_else(invalid_link)
-    }
-
-    /// Follows a link to its entry. Returns `None` if it points to a stub.
-    pub fn entry_at(&self, link: &ArchivedEntryRef) -> Option<EntryView<'_>> {
-        self.entries
-            .get_index(link.position())
-            .map(|entry| EntryView::new(self, entry))
-    }
-
-    fn term_at_position(&self, position: usize) -> Option<&str> {
-        match self.entries.get_index(position) {
-            Some(entry) => Some(entry.term.as_str()),
-            None => self
-                .stubs
-                .get(position - self.entries.len())
-                .map(|term| term.as_str()),
-        }
+            .get_full(term)
+            .map(|(position, entry)| EntryView::new(self, position, entry))
     }
 
     pub fn deserialize(&self) -> Result<Dictionary> {
@@ -274,33 +263,39 @@ impl ArchivedDictionary {
     ///
     /// Files don't store incoming links, so this reads the whole dictionary.
     pub fn connected_relationships(&self, term: &str) -> Result<Option<Vec<TermRelationship<'_>>>> {
+        // Entries are the first nodes. Stubs follow, in the order they are met.
         let entries = self.entries.len();
-        let stub = || {
-            let stub = self.stubs.iter().position(|stub| stub.as_str() == term)?;
-            Some(entries + stub)
-        };
-        let Some(start) = self.entries.get_index_of(term).or_else(stub) else {
+        let mut stubs = HashMap::new();
+        let mut links = Vec::new();
+        for (source, entry) in self.iter_entries().enumerate() {
+            for (link, relation) in entry.links()? {
+                let target = match entry.entry_at(link)? {
+                    Some(target) => target.position,
+                    None => {
+                        let next = entries + stubs.len();
+                        *stubs.entry(entry.term_at(link)?).or_insert(next)
+                    }
+                };
+                links.push((source, target, entry.term, entry.term_at(link)?, relation));
+            }
+        }
+        let start = self.entries.get_index_of(term);
+        let Some(start) = start.or_else(|| stubs.get(term).copied()) else {
             return Ok(None);
         };
 
-        let mut groups = Groups::new(entries + self.stubs.len());
-        for (source, entry) in self.iter_entries().enumerate() {
-            for (target, _) in entry.links()? {
-                self.term_at(target)?;
-                groups.join(source, target.position());
-            }
+        let mut groups = Groups::new(entries + stubs.len());
+        for (source, target, ..) in &links {
+            groups.join(*source, *target);
         }
-
         let group = groups.find(start);
+
         let mut relationships = Vec::new();
-        for (source, entry) in self.iter_entries().enumerate() {
-            if groups.find(source) != group {
-                continue;
-            }
-            for (target, relation) in entry.links()? {
+        for (node, _, source, target, relation) in links {
+            if groups.find(node) == group {
                 relationships.push(TermRelationship {
-                    source: entry.term,
-                    target: self.term_at(target)?,
+                    source,
+                    target,
                     relation,
                 });
             }

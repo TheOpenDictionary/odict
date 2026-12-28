@@ -1,13 +1,12 @@
 //! Stores references between terms as positions instead of names.
 //!
 //! [`EntryRef`](crate::schema::EntryRef) holds the name of a term. With
-//! [`AsLink`] it is archived as the position of that term in the compiled
-//! dictionary: its entry's place among the entries or, for a term without an
-//! entry, its place among the stubs that follow them.
+//! [`AsLink`] it is archived as a [`Link`]: the distance to that term's entry
+//! or, for a term without an entry, its name.
 //!
-//! A position means nothing without the dictionary it belongs to, so both
-//! directions need help. The serializer has to know where each term is
-//! ([`Linking`]), and the deserializer has to turn a position back into a name
+//! A distance means nothing without the dictionary it belongs to, so both
+//! directions need help. The serializer has to know where each entry is
+//! ([`Linking`]), and the deserializer has to turn a distance back into a name
 //! ([`Resolving`]).
 
 use core::{alloc::Layout, error::Error, fmt, ptr::NonNull};
@@ -15,78 +14,143 @@ use core::{alloc::Layout, error::Error, fmt, ptr::NonNull};
 use rkyv::{
     rancor::{fail, Fallible, Source, Strategy},
     ser::{sharing::SharingState, Allocator, Positional, Sharing, Writer},
+    string::{ArchivedString, StringResolver},
+    vec::{ArchivedVec, VecResolver},
     with::{ArchiveWith, DeserializeWith, SerializeWith},
-    Archived, Place,
+    Archive, Deserialize, Place, Serialize,
 };
 
-use crate::intern::Interning;
+use indexmap::IndexSet;
+
+use crate::intern::{Intern, Interning};
 
 /// A serializer that knows where every term is stored.
 pub trait Linking<E = <Self as Fallible>::Error> {
-    /// The position of a term.
-    fn link(&mut self, term: &str) -> Result<u32, E>;
+    /// Starts the entry for a term. Links are measured from it until the next
+    /// entry starts.
+    fn enter(&mut self, term: &str) -> Result<(), E>;
+
+    /// The distance from the current entry to the entry for a term, or `None`
+    /// if the term has no entry.
+    fn link(&mut self, term: &str) -> Result<Option<i32>, E>;
 }
 
-/// A deserializer that knows which term is stored at a position.
+/// A deserializer that knows which term a link leads to.
 pub trait Resolving<E = <Self as Fallible>::Error> {
-    /// The term at a position.
-    fn term(&self, link: u32) -> Result<&str, E>;
+    /// The term of the entry at a distance from the entry being read.
+    fn term(&self, distance: i32) -> Result<&str, E>;
 }
 
 impl<S: Linking<E> + ?Sized, E> Linking<E> for Strategy<S, E> {
-    fn link(&mut self, term: &str) -> Result<u32, E> {
+    fn enter(&mut self, term: &str) -> Result<(), E> {
+        S::enter(self, term)
+    }
+
+    fn link(&mut self, term: &str) -> Result<Option<i32>, E> {
         S::link(self, term)
     }
 }
 
 impl<D: Resolving<E> + ?Sized, E> Resolving<E> for Strategy<D, E> {
-    fn term(&self, link: u32) -> Result<&str, E> {
+    fn term(&self, link: i32) -> Result<&str, E> {
         D::term(self, link)
     }
 }
 
 #[derive(Debug)]
-pub(crate) struct UnknownTerm;
+pub(crate) struct InvalidLink;
 
-impl fmt::Display for UnknownTerm {
+impl fmt::Display for InvalidLink {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "a reference names a term that the dictionary doesn't store"
-        )
+        write!(f, "a link points outside the dictionary")
     }
 }
 
-impl Error for UnknownTerm {}
+impl Error for InvalidLink {}
 
-/// Archives the name of a term as its position in the dictionary.
+/// Archives an entry's term as usual, and tells the serializer that the links
+/// that follow start at this entry.
+///
+/// The term has to be the first field of the entry, because fields are
+/// serialized in order.
+#[derive(Debug)]
+pub struct Headword;
+
+impl ArchiveWith<String> for Headword {
+    type Archived = ArchivedString;
+    type Resolver = StringResolver;
+
+    fn resolve_with(term: &String, resolver: Self::Resolver, out: Place<Self::Archived>) {
+        ArchivedString::resolve_from_str(term, resolver, out);
+    }
+}
+
+impl<S> SerializeWith<String, S> for Headword
+where
+    S: Linking + Writer + Fallible + ?Sized,
+    S::Error: Source,
+{
+    fn serialize_with(term: &String, serializer: &mut S) -> Result<Self::Resolver, S::Error> {
+        serializer.enter(term)?;
+        ArchivedString::serialize_from_str(term, serializer)
+    }
+}
+
+impl<D: Fallible + ?Sized> DeserializeWith<ArchivedString, String, D> for Headword {
+    fn deserialize_with(term: &ArchivedString, _: &mut D) -> Result<String, D::Error> {
+        Ok(term.as_str().to_string())
+    }
+}
+
+/// How a reference to a term is stored.
+#[derive(Clone, Debug, PartialEq, Eq, rkyv::Archive, rkyv::Serialize)]
+#[rkyv(derive(Debug, PartialEq, Eq))]
+pub enum Link {
+    /// The term has an entry, this many entries after the one that refers to
+    /// it. Related terms tend to be near each other in a dictionary, so
+    /// distances repeat and compress better than positions.
+    Entry(i32),
+    /// The term has no entry, so only its name is stored.
+    Stub(#[rkyv(with = Intern)] String),
+}
+
+/// Archives the name of a term as a [`Link`].
 #[derive(Debug)]
 pub struct AsLink;
 
 impl ArchiveWith<String> for AsLink {
-    type Archived = Archived<u32>;
-    type Resolver = u32;
+    type Archived = ArchivedLink;
+    type Resolver = (Link, LinkResolver);
 
-    fn resolve_with(_: &String, link: Self::Resolver, out: Place<Self::Archived>) {
-        out.write(Archived::<u32>::from_native(link));
+    fn resolve_with(_: &String, (link, resolver): Self::Resolver, out: Place<Self::Archived>) {
+        link.resolve(resolver, out);
     }
 }
 
 impl<S> SerializeWith<String, S> for AsLink
 where
-    S: Linking + Fallible + ?Sized,
+    S: Linking + Interning<String> + Writer + Fallible + ?Sized,
+    S::Error: Source,
 {
     fn serialize_with(term: &String, serializer: &mut S) -> Result<Self::Resolver, S::Error> {
-        serializer.link(term)
+        let link = match serializer.link(term)? {
+            Some(distance) => Link::Entry(distance),
+            None => Link::Stub(term.clone()),
+        };
+        let resolver = link.serialize(serializer)?;
+        Ok((link, resolver))
     }
 }
 
-impl<D> DeserializeWith<Archived<u32>, String, D> for AsLink
+impl<D> DeserializeWith<ArchivedLink, String, D> for AsLink
 where
     D: Resolving + Fallible + ?Sized,
 {
-    fn deserialize_with(link: &Archived<u32>, deserializer: &mut D) -> Result<String, D::Error> {
-        Ok(deserializer.term(link.to_native())?.to_string())
+    fn deserialize_with(link: &ArchivedLink, deserializer: &mut D) -> Result<String, D::Error> {
+        Ok(match link {
+            ArchivedLink::Entry(distance) => deserializer.term(distance.to_native())?.to_string(),
+            ArchivedLink::Stub(term) => term.as_str().to_string(),
+        })
     }
 }
 
@@ -94,6 +158,8 @@ where
 pub(crate) struct LinkingAdapter<S, F> {
     serializer: S,
     position_of: F,
+    /// The position of the entry being serialized.
+    source: i64,
 }
 
 impl<S, F> LinkingAdapter<S, F> {
@@ -102,6 +168,7 @@ impl<S, F> LinkingAdapter<S, F> {
         Self {
             serializer,
             position_of,
+            source: 0,
         }
     }
 
@@ -115,10 +182,21 @@ where
     F: FnMut(&str) -> Option<u32>,
     E: Source,
 {
-    fn link(&mut self, term: &str) -> Result<u32, E> {
+    fn enter(&mut self, term: &str) -> Result<(), E> {
         match (self.position_of)(term) {
-            Some(position) => Ok(position),
-            None => fail!(UnknownTerm),
+            Some(position) => self.source = position.into(),
+            None => fail!(InvalidLink),
+        }
+        Ok(())
+    }
+
+    fn link(&mut self, term: &str) -> Result<Option<i32>, E> {
+        let Some(target) = (self.position_of)(term) else {
+            return Ok(None);
+        };
+        match i32::try_from(i64::from(target) - self.source) {
+            Ok(distance) => Ok(Some(distance)),
+            Err(_) => fail!(InvalidLink),
         }
     }
 }
@@ -166,5 +244,47 @@ where
 
     fn finish_interning(&mut self, value: &T, pos: usize) -> Result<(), E> {
         self.serializer.finish_interning(value, pos)
+    }
+}
+
+/// Archives an ordered set as a plain list.
+///
+/// A set is archived with its hash table, which costs space and is only worth
+/// it for sets that are searched in compiled dictionaries.
+#[derive(Debug)]
+pub struct AsList;
+
+impl<T: Archive> ArchiveWith<IndexSet<T>> for AsList {
+    type Archived = ArchivedVec<T::Archived>;
+    type Resolver = VecResolver;
+
+    fn resolve_with(set: &IndexSet<T>, resolver: Self::Resolver, out: Place<Self::Archived>) {
+        ArchivedVec::resolve_from_len(set.len(), resolver, out);
+    }
+}
+
+impl<T, S> SerializeWith<IndexSet<T>, S> for AsList
+where
+    T: Serialize<S>,
+    S: Fallible + Allocator + Writer + ?Sized,
+{
+    fn serialize_with(set: &IndexSet<T>, serializer: &mut S) -> Result<Self::Resolver, S::Error> {
+        ArchivedVec::serialize_from_iter::<T, _, _>(set.iter(), serializer)
+    }
+}
+
+impl<T, D> DeserializeWith<ArchivedVec<T::Archived>, IndexSet<T>, D> for AsList
+where
+    T: Archive + core::hash::Hash + Eq,
+    T::Archived: Deserialize<T, D>,
+    D: Fallible + ?Sized,
+{
+    fn deserialize_with(
+        list: &ArchivedVec<T::Archived>,
+        deserializer: &mut D,
+    ) -> Result<IndexSet<T>, D::Error> {
+        list.iter()
+            .map(|item| item.deserialize(deserializer))
+            .collect()
     }
 }

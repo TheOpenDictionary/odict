@@ -109,17 +109,6 @@ impl Dictionary {
             .collect()
     }
 
-    /// The terms that are referred to but have no entry, in the order they are
-    /// first referred to.
-    pub(crate) fn stubs(&self) -> IndexSet<&str> {
-        self.entries
-            .iter()
-            .flat_map(|entry| entry.references())
-            .map(|term| term.as_ref())
-            .filter(|term| !self.has_entry(term))
-            .collect()
-    }
-
     fn has_entry(&self, term: &str) -> bool {
         self.entries.contains(term)
     }
