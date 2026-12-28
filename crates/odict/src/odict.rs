@@ -4,14 +4,19 @@
 
 use std::path::PathBuf;
 
-use crate::version::SemanticVersion;
+use rkyv::util::AlignedVec;
+
+use crate::{
+    graph::{self, ArchivedDictionary},
+    version::SemanticVersion,
+};
 
 #[derive(Clone, Debug)]
 pub struct OpenDictionary {
     pub(crate) signature: String,
     pub(crate) version: SemanticVersion,
     pub(crate) path: Option<PathBuf>,
-    pub(crate) bytes: Vec<u8>,
+    pub(crate) content: AlignedVec,
 }
 
 impl OpenDictionary {
@@ -39,10 +44,7 @@ impl OpenDictionary {
         Ok(bytes.len().try_into()?)
     }
 
-    pub fn contents(&self) -> crate::Result<&crate::schema::ArchivedDictionary> {
-        Ok(rkyv::access::<
-            crate::schema::ArchivedDictionary,
-            rkyv::rancor::Error,
-        >(&self.bytes[..])?)
+    pub fn contents(&self) -> crate::Result<&ArchivedDictionary> {
+        graph::access(&self.content)
     }
 }

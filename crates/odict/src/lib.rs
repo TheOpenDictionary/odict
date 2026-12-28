@@ -29,6 +29,7 @@ mod odict;
 
 pub mod format;
 pub mod fs;
+pub mod graph;
 pub mod schema;
 
 pub use self::compress::CompressOptions;

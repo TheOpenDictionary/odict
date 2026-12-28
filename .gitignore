@@ -770,3 +770,6 @@ semicolon_delimited_script
 .aider*
 .ruff_cache
 worktrees
+# mise lockfile sidecars sit in folders named after a version, which the man page
+# pattern above (`*.[1-9]`) would otherwise ignore.
+!.mise/locks/**

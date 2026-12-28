@@ -1,0 +1,31 @@
+<dictionary name="Term Graph Example">
+  <entry term="move">
+    <ety>
+      <sense pos="v">
+        <definition value="To change position" />
+      </sense>
+    </ety>
+  </entry>
+  <entry term="run">
+    <ety>
+      <sense pos="v" lemma="move">
+        <definition value="To move quickly on foot" />
+        <form term="ran" kind="inflection">
+          <tag>past</tag>
+        </form>
+        <form term="running" kind="inflection">
+          <tag>present participle</tag>
+        </form>
+      </sense>
+    </ety>
+  </entry>
+  <entry term="ran">
+    <ety>
+      <sense pos="v" lemma="run">
+        <definition value="Past tense of run" />
+      </sense>
+    </ety>
+  </entry>
+  <entry term="sprint" see="run" />
+  <entry term="dash" see="sprint" />
+</dictionary>

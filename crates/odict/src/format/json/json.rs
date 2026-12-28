@@ -8,8 +8,9 @@ use super::entry::EntryJSON;
 use super::token::TokenJSON;
 
 use crate::{
+    graph::EntryView,
     lookup::LookupResult,
-    schema::{ArchivedEntry, Dictionary, Entry},
+    schema::{Dictionary, Entry},
 };
 
 #[cfg(feature = "tokenize-latin")]
@@ -66,7 +67,7 @@ impl ToJSON for Vec<LookupResult<Entry>> {
     }
 }
 
-impl ToJSON for Vec<LookupResult<&ArchivedEntry>> {
+impl ToJSON for Vec<LookupResult<EntryView<'_>>> {
     fn to_json(self, pretty: bool) -> crate::Result<String> {
         let json = self
             .into_iter()
@@ -76,7 +77,7 @@ impl ToJSON for Vec<LookupResult<&ArchivedEntry>> {
     }
 }
 
-impl ToJSON for Vec<&ArchivedEntry> {
+impl ToJSON for Vec<EntryView<'_>> {
     fn to_json(self, pretty: bool) -> crate::Result<String> {
         let json = self
             .into_iter()
@@ -88,7 +89,7 @@ impl ToJSON for Vec<&ArchivedEntry> {
 }
 
 #[cfg(feature = "tokenize-latin")]
-impl ToJSON for Token<&ArchivedEntry> {
+impl ToJSON for Token<EntryView<'_>> {
     fn to_json(self, pretty: bool) -> crate::Result<String> {
         let json = TokenJSON::try_from(self)?;
         stringify(&json, pretty)
@@ -96,7 +97,7 @@ impl ToJSON for Token<&ArchivedEntry> {
 }
 
 #[cfg(feature = "tokenize-latin")]
-impl ToJSON for Vec<Token<&ArchivedEntry>> {
+impl ToJSON for Vec<Token<EntryView<'_>>> {
     fn to_json(self, pretty: bool) -> crate::Result<String> {
         let json = self
             .into_iter()

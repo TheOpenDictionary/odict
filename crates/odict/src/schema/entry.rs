@@ -82,19 +82,15 @@ impl Borrow<str> for Entry {
     }
 }
 
-impl Hash for ArchivedEntry {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        self.term.hash(state);
-    }
-}
-
-impl Borrow<str> for ArchivedEntry {
-    fn borrow(&self) -> &str {
-        self.term.as_str()
-    }
-}
-
 impl Entry {
+    /// The term to continue with when following redirects.
+    pub(crate) fn redirect_target(&self) -> crate::Result<Option<&str>> {
+        if !self.etymologies.is_empty() {
+            return Ok(None);
+        }
+        Ok(self.see_also.as_deref().filter(|term| !term.is_empty()))
+    }
+
     pub fn serialize(&self) -> crate::Result<Vec<u8>> {
         let bytes = serialize_interned::<_, rkyv::rancor::Error>(self)?;
         Ok(bytes.to_vec())

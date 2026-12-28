@@ -1,4 +1,4 @@
-use odict::schema::ArchivedEntry;
+use odict::graph::EntryView;
 
 use crate::utils::cast_error;
 
@@ -50,10 +50,10 @@ impl From<odict::lookup::LookupResult<odict::schema::Entry>> for LookupResult {
     }
 }
 
-impl TryFrom<&odict::lookup::LookupResult<&ArchivedEntry>> for LookupResult {
+impl TryFrom<&odict::lookup::LookupResult<EntryView<'_>>> for LookupResult {
     type Error = napi::Error;
 
-    fn try_from(result: &odict::lookup::LookupResult<&ArchivedEntry>) -> napi::Result<Self> {
+    fn try_from(result: &odict::lookup::LookupResult<EntryView<'_>>) -> napi::Result<Self> {
         let entry = Entry::from(result.entry.deserialize().map_err(cast_error)?);
 
         let directed_from = match result.directed_from {

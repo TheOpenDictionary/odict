@@ -161,6 +161,29 @@ odict dump [OPTIONS] <INPUT>
 
 ---
 
+### `graph`
+
+Prints the connected relationship graph for a dictionary term.
+
+```
+odict graph [OPTIONS] <DICTIONARY_PATH> <TERM>
+```
+
+#### Arguments
+
+| Argument          | Required | Description                                    |
+| ----------------- | -------- | ---------------------------------------------- |
+| `dictionary_path` | Yes      | Path to a compiled dictionary                  |
+| `term`            | Yes      | Term whose relationship tree should be printed |
+
+#### Options
+
+| Flag                                | Description                                                                  |
+| ----------------------------------- | ---------------------------------------------------------------------------- |
+| `-r <RETRIES>, --retries <RETRIES>` | Number of times to retry loading the dictionary (remote-only) (default: `3`) |
+
+---
+
 ### `index`
 
 Creates a full-text index of a compiled dictionary.

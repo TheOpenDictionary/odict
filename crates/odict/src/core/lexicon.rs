@@ -80,9 +80,8 @@ macro_rules! lexicon {
             /// first, then sorted in-place.
             pub fn lexicon(&self) -> Vec<&str> {
                 let mut vec: Vec<&str> = self
-                    .entries
-                    .iter()
-                    .map(|entry| entry.term.as_str())
+                    .iter_entries()
+                    .map(|entry| entry.term.as_ref())
                     .collect();
                 vec.sort();
                 vec

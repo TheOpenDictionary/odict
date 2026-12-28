@@ -56,14 +56,11 @@
 use crate::schema::{ArchivedDictionary, Dictionary};
 
 impl ArchivedDictionary {
-    /// Create an iterator over all rank values in the archived dictionary.
+    /// Create an iterator over all rank values in the compiled dictionary.
     ///
-    /// This internal method filters entries to only those with rank values,
-    /// converting archived rank values to native u32 format.
+    /// This internal method filters entries to only those with rank values.
     fn rank_iter(&self) -> impl Iterator<Item = u32> + '_ {
-        self.entries
-            .iter()
-            .filter_map(|entry| entry.rank.as_ref().map(|r| r.to_native()))
+        self.iter_entries().filter_map(|entry| entry.rank())
     }
 }
 

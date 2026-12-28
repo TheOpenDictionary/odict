@@ -61,12 +61,14 @@ use std::{
 };
 
 use byteorder::{LittleEndian, ReadBytesExt};
+use rkyv::util::AlignedVec;
 
 use super::consts::{SIGNATURE, VERSION};
 use crate::{
     compress::decompress,
     error::Error,
     fs::{self},
+    graph,
     schema::Dictionary,
     version::SemanticVersion,
     OpenDictionary,
@@ -160,12 +162,12 @@ where
 ///
 /// # Returns
 ///
-/// The decompressed content as a byte vector.
+/// The decompressed content, aligned for zero-copy access.
 ///
 /// # Errors
 ///
 /// Returns an error if decompression fails or if the content is corrupted.
-fn read_content<T>(reader: &mut Cursor<T>) -> crate::Result<Vec<u8>>
+fn read_content<T>(reader: &mut Cursor<T>) -> crate::Result<AlignedVec>
 where
     T: AsRef<[u8]>,
 {
@@ -247,6 +249,7 @@ impl OpenDictionary {
     /// Returns an error if:
     /// - The signature is invalid (not an ODict file)
     /// - The version is incompatible with this library
+    /// - The content predates the term graph layout ([`Error::UnsupportedLayout`])
     /// - The content cannot be decompressed
     /// - The binary format is corrupted
     ///
@@ -269,11 +272,13 @@ impl OpenDictionary {
         let version = read_version(&mut reader)?;
         let content = read_content(&mut reader)?;
 
+        graph::strip_header(&content)?;
+
         Ok(Self {
             signature: signature.clone(),
             version: version.clone(),
             path: None,
-            bytes: content,
+            content,
         })
     }
 

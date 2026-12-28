@@ -42,6 +42,7 @@
 
 use crate::compress::{compress, CompressOptions};
 use crate::error::Error;
+use crate::graph::CompiledDictionary;
 use crate::schema::Dictionary;
 use crate::OpenDictionary;
 
@@ -153,7 +154,7 @@ impl OpenDictionary {
         &self,
         options: Options,
     ) -> crate::Result<Vec<u8>> {
-        let compressed = compress(&self.bytes, &options.as_ref().compress_options)
+        let compressed = compress(&self.content, &options.as_ref().compress_options)
             .map_err(|e| Error::Write(e.to_string()))?;
 
         let version_bytes = VERSION.as_bytes();
@@ -241,7 +242,7 @@ impl Dictionary {
             signature: String::from_utf8_lossy(SIGNATURE).to_string(),
             version: VERSION.clone(),
             path: None,
-            bytes: self.serialize()?,
+            content: CompiledDictionary::from_dictionary(self)?.serialize()?,
         };
         Ok(dict)
     }

@@ -3,8 +3,9 @@ use tantivy::{doc, tokenizer::TextAnalyzer, Index};
 
 use crate::{
     config::DEFAULT_CONFIG_DIR,
+    graph::{ArchivedDictionary, EntryView},
     preview::PreviewOptions,
-    schema::{ArchivedDictionary, ArchivedEntry, Dictionary},
+    schema::Dictionary,
 };
 
 use super::constants::{CUSTOM_TOKENIZER, DEFAULT_TOKENIZER};
@@ -101,18 +102,19 @@ macro_rules! index {
 
             let mut index_writer = index.writer(opts.memory)?;
 
-            self.entries.iter().enumerate().for_each(|(i, entry)| {
+            for (i, entry) in self.iter_entries().enumerate() {
+                let term: &str = entry.term.as_ref();
                 let document = doc!(
-                  *FIELD_TERM => entry.term.as_str(),
+                  *FIELD_TERM => term,
                   *FIELD_DEFINITIONS => entry.preview(PreviewOptions::default()),
-                  *FIELD_BUFFER => entry.serialize().unwrap()
+                  *FIELD_BUFFER => entry.serialize()?
                 );
 
                 if index_writer.add_document(document).is_ok() {
                     let cb = options.as_ref().cb_on_item.as_ref();
-                    cb(i, entry.term.as_str());
+                    cb(i, term);
                 }
-            });
+            }
 
             index_writer.commit()?;
             index_writer.wait_merging_threads()?;
@@ -127,9 +129,9 @@ trait SerializeEntry {
     fn serialize(&self) -> crate::Result<Vec<u8>>;
 }
 
-impl SerializeEntry for &ArchivedEntry {
+impl SerializeEntry for EntryView<'_> {
     fn serialize(&self) -> crate::Result<Vec<u8>> {
-        self.deserialize().unwrap().serialize()
+        self.deserialize()?.serialize()
     }
 }
 

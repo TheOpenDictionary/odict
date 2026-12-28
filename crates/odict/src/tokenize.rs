@@ -2,7 +2,10 @@ use charabia::Segment;
 use rayon::prelude::*;
 
 use crate::lookup::{LookupOptions, LookupResult, LookupStrategy};
-use crate::schema::{ArchivedDictionary, ArchivedEntry, Dictionary, Entry};
+use crate::{
+    graph::{ArchivedDictionary, EntryView},
+    schema::{Dictionary, Entry},
+};
 
 pub type Language = charabia::Language;
 pub type TokenKind = charabia::TokenKind;
@@ -70,13 +73,13 @@ fn is_valid_token(input: &str) -> bool {
 }
 
 macro_rules! tokenize {
-    ($t:ident, $r:ident) => {
+    ($t:ident, $r:ty) => {
         impl $t {
             pub fn tokenize<'a, Options>(
                 &'a self,
                 text: &str,
                 options: Options,
-            ) -> crate::Result<Vec<Token<&'a $r>>>
+            ) -> crate::Result<Vec<Token<$r>>>
             where
                 Options: AsRef<TokenizeOptions> + Send + Sync,
             {
@@ -129,5 +132,5 @@ macro_rules! tokenize {
     };
 }
 
-tokenize!(Dictionary, Entry);
-tokenize!(ArchivedDictionary, ArchivedEntry);
+tokenize!(Dictionary, &'a Entry);
+tokenize!(ArchivedDictionary, EntryView<'a>);

@@ -1,4 +1,6 @@
-use std::io::{Read, Write};
+use std::io::Write;
+
+use rkyv::util::AlignedVec;
 
 #[derive(Debug)]
 pub struct CompressOptions {
@@ -50,11 +52,11 @@ pub(crate) fn compress<Options: AsRef<CompressOptions>>(
     Ok(buf)
 }
 
-pub(crate) fn decompress(bytes: &[u8]) -> crate::Result<Vec<u8>> {
-    let mut buf = Vec::new();
+pub(crate) fn decompress(bytes: &[u8]) -> crate::Result<AlignedVec> {
+    let mut buf = AlignedVec::new();
     let mut reader = brotli::Decompressor::new(bytes, 4096);
 
-    reader.read_to_end(&mut buf).expect("Failed to read data");
+    std::io::copy(&mut reader, &mut buf).expect("Failed to read data");
 
     Ok(buf)
 }

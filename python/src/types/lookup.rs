@@ -80,11 +80,11 @@ impl LookupResult {
 
 impl LookupResult {
     pub fn from_archive(
-        result: &odict::lookup::LookupResult<&odict::schema::ArchivedEntry>,
+        result: &odict::lookup::LookupResult<odict::graph::EntryView<'_>>,
     ) -> PyResult<Self> {
         let entry = Entry::from_archive(result.entry)?;
         let directed_from = match &result.directed_from {
-            Some(from) => Some(Entry::from_archive(from)?),
+            Some(from) => Some(Entry::from_archive(*from)?),
             None => None,
         };
 
@@ -95,8 +95,8 @@ impl LookupResult {
     }
 }
 
-impl From<odict::lookup::LookupResult<&odict::schema::ArchivedEntry>> for LookupResult {
-    fn from(result: odict::lookup::LookupResult<&odict::schema::ArchivedEntry>) -> Self {
+impl From<odict::lookup::LookupResult<odict::graph::EntryView<'_>>> for LookupResult {
+    fn from(result: odict::lookup::LookupResult<odict::graph::EntryView<'_>>) -> Self {
         let entry = Entry::from(result.entry.deserialize().unwrap());
 
         let directed_from = result

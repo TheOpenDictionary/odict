@@ -2,8 +2,8 @@ use clap::{crate_version, Parser, Subcommand};
 
 use crate::alias::AliasCommands;
 use crate::{
-    CompileArgs, DownloadArgs, DumpArgs, IndexArgs, InfoArgs, LexiconArgs, LookupArgs, MergeArgs,
-    NewArgs, SearchArgs, ServeArgs, SplitArgs, TokenizeArgs,
+    CompileArgs, DownloadArgs, DumpArgs, GraphArgs, IndexArgs, InfoArgs, LexiconArgs, LookupArgs,
+    MergeArgs, NewArgs, SearchArgs, ServeArgs, SplitArgs, TokenizeArgs,
 };
 
 #[derive(Debug, Parser)]
@@ -38,6 +38,10 @@ pub enum Commands {
     /// Outputs a dictionary in a human-readable format
     #[command(arg_required_else_help = true)]
     Dump(DumpArgs),
+
+    /// Prints the connected relationship graph for a dictionary term
+    #[command(arg_required_else_help = true)]
+    Graph(GraphArgs),
 
     /// Creates a full-text index of a compiled dictionary
     #[command(arg_required_else_help = true)]
