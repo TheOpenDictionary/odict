@@ -26,7 +26,6 @@ specifiers = ["0.9.92"]
 version = "2.19.0"
 backend = "packslip:github.com/jdx/hk"
 specifiers = ["latest"]
-unsupported_platforms = ["macos-x64"]
 
 [tools.hk."platforms.linux-arm64"]
 checksum = "sha256:5b16a2f265e81d4e14646822481cda86762af649575f4686dd056d0c1db96d9a"
