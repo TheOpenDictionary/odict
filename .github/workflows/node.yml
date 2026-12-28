@@ -6,9 +6,6 @@ env:
   CARGO_INCREMENTAL: "1"
   MISE_BACKENDS_YARN: "npm:@yarnpkg/cli-dist"
   MISE_NPM_PACKAGE_MANAGER: "npm"
-  # CI only installs the tools that each job needs. With the lockfile on, mise also
-  # resolves the others, and fails if one has no build for the runner's platform.
-  MISE_LOCKFILE: "false"
 "on":
   workflow_dispatch:
     inputs:
