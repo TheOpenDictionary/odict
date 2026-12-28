@@ -1,8 +1,6 @@
 use std::borrow::Borrow;
 use std::hash::Hash;
 
-use rkyv::with::{AsBox, MapNiche};
-
 use crate::schema::{Form, Translation};
 use crate::serializable;
 
@@ -56,7 +54,6 @@ serializable! {
     pub pos: PartOfSpeech,
 
     #[serde(rename = "@lemma")]
-    #[rkyv(with = MapNiche<AsBox>)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub lemma: Option<EntryRef>,
 

@@ -1,13 +1,10 @@
-use rkyv::{
-    deserialize,
-    with::{AsBox, MapNiche},
-};
+use rkyv::with::{AsBox, MapNiche};
 use std::{
     borrow::Borrow,
     hash::{Hash, Hasher},
 };
 
-use crate::{error::Error, intern::serialize_interned, schema::Etymology, serializable};
+use crate::{schema::Etymology, serializable};
 
 use super::{EntryRef, MediaURL};
 
@@ -43,14 +40,10 @@ serializable! {
   #[derive(Default)]
   #[serde(rename = "entry")]
   pub struct Entry {
-    /// Stored in the same pool as the references to it, so that a term's name
-    /// is only stored once.
     #[serde(rename = "@term")]
-    #[rkyv(with = crate::intern::Intern)]
     pub term: String,
 
     #[serde(rename = "@see")]
-    #[rkyv(with = MapNiche<AsBox>)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub see_also: Option<EntryRef>,
 
@@ -104,19 +97,5 @@ impl Entry {
             return Ok(None);
         }
         Ok(self.see_also.as_deref().filter(|term| !term.is_empty()))
-    }
-
-    pub fn serialize(&self) -> crate::Result<Vec<u8>> {
-        let bytes = serialize_interned::<_, rkyv::rancor::Error>(self)?;
-        Ok(bytes.to_vec())
-    }
-}
-
-impl ArchivedEntry {
-    pub fn deserialize(&self) -> crate::Result<Entry> {
-        let entry: Entry = deserialize::<Entry, rkyv::rancor::Error>(self)
-            .map_err(|e| Error::Deserialize(e.to_string()))?;
-
-        Ok(entry)
     }
 }

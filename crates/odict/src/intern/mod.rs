@@ -2,7 +2,6 @@
 
 mod interner;
 mod polyfill;
-mod se;
 
 extern crate alloc;
 
@@ -21,7 +20,6 @@ use rkyv::{
 };
 
 pub use self::interner::*;
-pub use self::se::*;
 
 /// A shared value interning strategy.
 ///

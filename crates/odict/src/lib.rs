@@ -24,6 +24,7 @@ mod core;
 mod error;
 mod ext;
 mod intern;
+mod link;
 mod load;
 mod odict;
 

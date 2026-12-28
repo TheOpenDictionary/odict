@@ -1,31 +1,25 @@
 use indexmap::IndexSet;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 use std::str::FromStr;
 
 use super::{entry::Entry, id::ID};
-use crate::{
-    core::validate::{duplicate_terms_message, repeated_terms},
-    serializable,
-};
+use crate::core::validate::{duplicate_terms_message, repeated_terms};
 
 pub type EntrySet = IndexSet<Entry>;
 
-serializable! {
-  #[derive(Default)]
-  #[serde(rename = "dictionary")]
-  pub struct Dictionary {
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename = "dictionary")]
+pub struct Dictionary {
     #[serde(default, rename = "@id")]
     pub id: ID,
 
     #[serde(rename = "@name")]
-    #[rkyv(with = rkyv::with::Map<crate::intern::Intern>)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
 
     #[serde(default, rename = "entry", deserialize_with = "unique_entries")]
     pub entries: EntrySet,
-  }
 }
 
 /// Reads the entries, and fails if any two share a term.
