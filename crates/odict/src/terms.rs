@@ -1,6 +1,6 @@
 //! The list of a compiled dictionary's terms.
 
-use std::ops::Range;
+use std::{cmp::Ordering, ops::Range};
 
 /// How many terms share one entry in the index.
 const BLOCK: usize = 16;
@@ -27,6 +27,20 @@ pub struct Terms {
 struct Block {
     text: u32,
     lengths: u32,
+    /// How the block's first term starts. Most steps of a search are settled
+    /// by this, without reading the text.
+    start: Start,
+}
+
+/// The first bytes of a term, followed by zeros if it is shorter. Two starts
+/// are in the same order as their terms, or equal.
+type Start = [u8; 8];
+
+fn start(term: &[u8]) -> Start {
+    let mut start = Start::default();
+    let shared = term.len().min(start.len());
+    start[..shared].copy_from_slice(&term[..shared]);
+    start
 }
 
 impl Terms {
@@ -38,6 +52,7 @@ impl Terms {
                 terms.blocks.push(Block {
                     text: terms.text.len().try_into().ok()?,
                     lengths: terms.lengths.len().try_into().ok()?,
+                    start: start(term.as_bytes()),
                 });
             }
             let mut length = term.len();
@@ -111,10 +126,16 @@ impl ArchivedTerms {
 
         // Finds the first block that starts after the term. The term can only
         // be in the block before it.
+        let term_start = start(term);
         let (mut low, mut high) = (0, self.blocks.len());
         while low < high {
             let middle = low + (high - low) / 2;
-            if text.get(self.block(middle)?.next()?)? <= term {
+            let before = match self.blocks.get(middle)?.start.cmp(&term_start) {
+                Ordering::Less => true,
+                Ordering::Greater => false,
+                Ordering::Equal => text.get(self.block(middle)?.next()?)? <= term,
+            };
+            if before {
                 low = middle + 1;
             } else {
                 high = middle;
@@ -155,10 +176,15 @@ mod tests {
         rkyv::access::<ArchivedTerms, rkyv::rancor::Error>(bytes).unwrap()
     }
 
-    /// Enough terms for several blocks, with a partly filled last one.
+    /// Enough terms for several blocks, with a partly filled last one. Some
+    /// blocks start with terms that only differ after their first bytes.
     fn sample() -> Vec<String> {
         let mut terms: Vec<String> = (0..100).map(|i| format!("term{i:03}")).collect();
+        terms.extend((0..100).map(|i| format!("the same start {i:03}")));
         terms.insert(0, String::new());
+        terms.insert(1, "\0".into());
+        terms.insert(2, "a".into());
+        terms.insert(3, "a\0".into());
         terms.push("étude".into());
         terms.push("長い".repeat(100));
         terms
@@ -197,7 +223,17 @@ mod tests {
 
         // Before the first term, between two terms, between two blocks, and
         // after the last term.
-        for term in ["", "term", "term0005", "term015x", "term099~", "長", "龍"] {
+        for term in [
+            "",
+            "term",
+            "term0005",
+            "term015x",
+            "term099~",
+            "the same start",
+            "the same start 0505",
+            "長",
+            "龍",
+        ] {
             assert_eq!(archived.position(term), None, "{term}");
         }
     }
