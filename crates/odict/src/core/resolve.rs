@@ -50,65 +50,53 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
-use crate::{
-    graph::{ArchivedDictionary, EntryView},
-    schema::{Dictionary, Entry},
-};
+use crate::schema::{Dictionary, Entry};
 
-macro_rules! resolve {
-    ($t:ident, $ret:ty, $get:expr) => {
-        impl $t {
-            /// Resolve a dictionary entry by exact term match.
-            ///
-            /// This method performs a direct lookup in the dictionary's entry collection
-            /// using the provided term as the key. The lookup is case-sensitive and
-            /// requires an exact match.
-            ///
-            /// # Arguments
-            ///
-            /// * `term` - The exact term to look up in the dictionary
-            ///
-            /// # Returns
-            ///
-            /// - `Some(&Entry)` - A reference to the entry if found
-            /// - `None` - If no entry exists with the exact term
-            ///
-            /// # Examples
-            ///
-            /// ```rust
-            /// use odict::Dictionary;
-            ///
-            /// let dict = Dictionary::from_path("dictionary.xml")?;
-            ///
-            /// // Exact match lookup
-            /// if let Some(entry) = dict.resolve("hello") {
-            ///     println!("Term: {}", entry.term);
-            ///     println!("Etymologies: {}", entry.etymologies.len());
-            /// }
-            ///
-            /// // Case-sensitive - this might not match if entry is "Hello"
-            /// let result = dict.resolve("Hello");
-            /// # Ok::<(), Box<dyn std::error::Error>>(())
-            /// ```
-            ///
-            /// # Performance
-            ///
-            /// This operation has O(1) average time complexity as it uses the underlying
-            /// hash map for direct key lookup. In the worst case (hash collisions), it
-            /// may degrade to O(n) but this is rare in practice.
-            ///
-            /// # See Also
-            ///
-            /// For more advanced lookup operations with fuzzy matching, case-insensitive
-            /// search, and redirect following, see the [`lookup`](crate::core::lookup) module.
-            pub fn resolve<'a>(&'a self, term: &str) -> Option<$ret> {
-                $get(self, term)
-            }
-        }
-    };
+impl Dictionary {
+    /// Resolve a dictionary entry by exact term match.
+    ///
+    /// This method performs a direct lookup in the dictionary's entry collection
+    /// using the provided term as the key. The lookup is case-sensitive and
+    /// requires an exact match.
+    ///
+    /// # Arguments
+    ///
+    /// * `term` - The exact term to look up in the dictionary
+    ///
+    /// # Returns
+    ///
+    /// - `Some(&Entry)` - A reference to the entry if found
+    /// - `None` - If no entry exists with the exact term
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use odict::Dictionary;
+    ///
+    /// let dict = Dictionary::from_path("dictionary.xml")?;
+    ///
+    /// // Exact match lookup
+    /// if let Some(entry) = dict.resolve("hello") {
+    ///     println!("Term: {}", entry.term);
+    ///     println!("Etymologies: {}", entry.etymologies.len());
+    /// }
+    ///
+    /// // Case-sensitive - this might not match if entry is "Hello"
+    /// let result = dict.resolve("Hello");
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    ///
+    /// # Performance
+    ///
+    /// This operation has O(1) average time complexity as it uses the underlying
+    /// hash map for direct key lookup. In the worst case (hash collisions), it
+    /// may degrade to O(n) but this is rare in practice.
+    ///
+    /// # See Also
+    ///
+    /// For more advanced lookup operations with fuzzy matching, case-insensitive
+    /// search, and redirect following, see the [`lookup`](crate::core::lookup) module.
+    pub fn resolve(&self, term: &str) -> Option<&Entry> {
+        self.entries.get(term)
+    }
 }
-
-resolve!(Dictionary, &'a Entry, |dict: &'a Dictionary, term| {
-    dict.entries.get(term)
-});
-resolve!(ArchivedDictionary, EntryView<'a>, ArchivedDictionary::entry);

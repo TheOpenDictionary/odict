@@ -41,7 +41,7 @@ macro_rules! serializable_custom {
         #[derive(
             PartialEq, Eq, Debug, Clone, rkyv::Archive, rkyv::Serialize, rkyv::Deserialize,
         )]
-        #[rkyv(derive(Debug))]
+        #[rkyv(derive(Debug, PartialEq, Eq))]
         $i
     };
 }

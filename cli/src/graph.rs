@@ -44,13 +44,13 @@ pub async fn graph<'a>(ctx: &mut CLIContext<'a>, args: &GraphArgs) -> anyhow::Re
     let mut redirects = Tree::new(TreeKind::Redirect);
     for relationship in relationships {
         match relationship.relation {
-            Relation::Redirect { .. } => {
+            Relation::Redirect => {
                 redirects.add_edge(relationship.source, relationship.target, None);
             }
-            Relation::Lemma { .. } => {
+            Relation::Lemma => {
                 lexical.add_edge(relationship.target, relationship.source, None);
             }
-            Relation::Form { kind, tags, .. } => {
+            Relation::Form { kind, tags } => {
                 let mut details = kind.iter().map(ToString::to_string).collect::<Vec<_>>();
                 if !tags.is_empty() {
                     details.push(format!("tags: {}", tags.join(", ")));
@@ -130,9 +130,10 @@ impl Tree {
         let mut roots = Vec::new();
         for edge in &self.edges {
             if !roots.contains(&edge.parent.as_str())
-                && !self.edges.iter().any(|candidate| {
-                    candidate.child == edge.parent && candidate.parent != edge.parent
-                })
+                && !self
+                    .edges
+                    .iter()
+                    .any(|candidate| candidate.child == edge.parent)
             {
                 roots.push(edge.parent.as_str());
             }

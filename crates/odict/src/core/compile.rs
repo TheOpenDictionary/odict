@@ -42,7 +42,7 @@
 
 use crate::compress::{compress, CompressOptions};
 use crate::error::Error;
-use crate::graph::TermGraph;
+use crate::graph::CompiledDictionary;
 use crate::schema::Dictionary;
 use crate::OpenDictionary;
 
@@ -242,7 +242,7 @@ impl Dictionary {
             signature: String::from_utf8_lossy(SIGNATURE).to_string(),
             version: VERSION.clone(),
             path: None,
-            content: TermGraph::from_dictionary(self.clone())?.serialize()?,
+            content: CompiledDictionary::from_dictionary(self)?.serialize()?,
         };
         Ok(dict)
     }
