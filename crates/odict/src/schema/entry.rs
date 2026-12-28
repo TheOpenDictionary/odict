@@ -82,18 +82,6 @@ impl Borrow<str> for Entry {
     }
 }
 
-impl Hash for ArchivedEntry {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        self.term.hash(state);
-    }
-}
-
-impl Borrow<str> for ArchivedEntry {
-    fn borrow(&self) -> &str {
-        self.term.as_str()
-    }
-}
-
 impl Entry {
     /// The term to continue with when following redirects.
     pub(crate) fn redirect_target(&self) -> crate::Result<Option<&str>> {

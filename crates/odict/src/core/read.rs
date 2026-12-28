@@ -162,12 +162,12 @@ where
 ///
 /// # Returns
 ///
-/// The decompressed content as a byte vector.
+/// The decompressed content, aligned for zero-copy access.
 ///
 /// # Errors
 ///
 /// Returns an error if decompression fails or if the content is corrupted.
-fn read_content<T>(reader: &mut Cursor<T>) -> crate::Result<Vec<u8>>
+fn read_content<T>(reader: &mut Cursor<T>) -> crate::Result<AlignedVec>
 where
     T: AsRef<[u8]>,
 {
@@ -270,12 +270,9 @@ impl OpenDictionary {
         let mut reader = Cursor::new(data);
         let signature = read_signature(&mut reader)?;
         let version = read_version(&mut reader)?;
-        let decompressed = read_content(&mut reader)?;
+        let content = read_content(&mut reader)?;
 
-        graph::strip_header(&decompressed)?;
-
-        let mut content = AlignedVec::with_capacity(decompressed.len());
-        content.extend_from_slice(&decompressed);
+        graph::strip_header(&content)?;
 
         Ok(Self {
             signature: signature.clone(),
