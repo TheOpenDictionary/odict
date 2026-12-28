@@ -174,7 +174,7 @@ serializable_custom! {
     ///
     /// Related terms tend to be near each other in a dictionary, so distances
     /// repeat and compress better than node indices.
-    pub struct Link(i32);
+    pub(crate) struct Link(i32);
 }
 
 impl Link {
@@ -205,21 +205,21 @@ serializable_custom! {
         pub name: Option<String>,
         pub terms: IndexSet<String>,
         /// The node for each of `terms`, in the same order.
-        pub nodes: Vec<NodePayload>,
+        pub(crate) nodes: Vec<NodePayload>,
         /// The node of each entry in source order. Empty if that is already the
         /// order of `nodes`, which is always the case unless terms are repeated.
-        pub entry_nodes: Vec<u32>,
+        pub(crate) entry_nodes: Vec<u32>,
     }
 }
 
 serializable_custom! {
-    pub struct NodePayload {
+    pub(crate) struct NodePayload {
         pub entries: Vec<EntryPayload>,
     }
 }
 
 serializable_custom! {
-    pub struct EntryPayload {
+    pub(crate) struct EntryPayload {
         pub rank: Option<u32>,
         /// The term this entry redirects to.
         pub see_also: Option<Link>,
@@ -229,7 +229,7 @@ serializable_custom! {
 }
 
 serializable_custom! {
-    pub struct EtymologyPayload {
+    pub(crate) struct EtymologyPayload {
         #[rkyv(with = rkyv::with::Map<crate::intern::Intern>)]
         pub id: Option<String>,
         pub pronunciations: Vec<Pronunciation>,
@@ -240,7 +240,7 @@ serializable_custom! {
 }
 
 serializable_custom! {
-    pub struct SensePayload {
+    pub(crate) struct SensePayload {
         pub pos: PartOfSpeech,
         pub lemma: Option<Link>,
         pub definitions: Vec<DefinitionType>,
@@ -252,7 +252,7 @@ serializable_custom! {
 }
 
 serializable_custom! {
-    pub struct FormPayload {
+    pub(crate) struct FormPayload {
         pub link: Link,
         pub kind: Option<FormKind>,
         #[rkyv(with = rkyv::with::Map<crate::intern::Intern>)]
@@ -280,7 +280,7 @@ fn node_of(terms: &mut IndexSet<String>, term: &str) -> usize {
 }
 
 impl CompiledDictionary {
-    pub fn from_dictionary(dictionary: &Dictionary) -> Result<Self> {
+    pub(crate) fn from_dictionary(dictionary: &Dictionary) -> Result<Self> {
         // Terms with entries get the first nodes, in order of first appearance.
         // The terms that are only referenced follow, in the order the loop below
         // meets them: an entry's `see`, then each sense's lemma and forms.
@@ -360,7 +360,7 @@ impl CompiledDictionary {
     }
 
     /// Serializes the dictionary as the content of an `.odict` file.
-    pub fn serialize(&self) -> Result<AlignedVec> {
+    pub(crate) fn serialize(&self) -> Result<AlignedVec> {
         let archive = crate::intern::serialize_interned::<_, rkyv::rancor::Error>(self)
             .map_err(Error::InvalidBuffer)?;
         let mut content = AlignedVec::with_capacity(ARCHIVE_HEADER.len() + archive.len());
@@ -549,6 +549,69 @@ mod tests {
 
     use super::*;
     use crate::OpenDictionary;
+
+    fn compile(xml: &str) -> CompiledDictionary {
+        CompiledDictionary::from_dictionary(&Dictionary::from_str(xml).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn every_term_gets_one_node() {
+        let compiled = compile(
+            r#"<dictionary><entry term="run" /><entry term="lost" see="missing" /></dictionary>"#,
+        );
+
+        assert_eq!(compiled.terms.len(), compiled.nodes.len());
+        assert_eq!(compiled.terms.get_index_of("run"), Some(0));
+
+        // Terms that are only referenced get a node without entries.
+        let missing = compiled.terms.get_index_of("missing").unwrap();
+        assert!(compiled.nodes[missing].entries.is_empty());
+    }
+
+    #[test]
+    fn links_are_stored_in_the_owning_entry() {
+        let compiled = compile(
+            r#"<dictionary>
+                <entry term="run">
+                    <ety><sense pos="v" lemma="run">
+                        <form term="ran" /><form term="running" />
+                    </sense></ety>
+                </entry>
+                <entry term="sprint" see="run" />
+            </dictionary>"#,
+        );
+        let node = |term| compiled.terms.get_index_of(term).unwrap();
+        let target = |link: &Link, source| link.target(node(source)).unwrap();
+
+        let sense = &compiled.nodes[node("run")].entries[0].etymologies[0].senses[0];
+        assert_eq!(target(sense.lemma.as_ref().unwrap(), "run"), node("run"));
+        assert_eq!(
+            sense
+                .forms
+                .iter()
+                .map(|form| target(&form.link, "run"))
+                .collect::<Vec<_>>(),
+            [node("ran"), node("running")]
+        );
+
+        let sprint = &compiled.nodes[node("sprint")].entries[0];
+        assert_eq!(
+            target(sprint.see_also.as_ref().unwrap(), "sprint"),
+            node("run")
+        );
+    }
+
+    #[test]
+    fn entry_order_is_only_stored_when_terms_repeat() {
+        let unique =
+            compile(r#"<dictionary><entry term="b" see="a" /><entry term="a" /></dictionary>"#);
+        assert!(unique.entry_nodes.is_empty());
+
+        let repeated = compile(
+            r#"<dictionary><entry term="a" see="x" /><entry term="b" /><entry term="a" see="y" /></dictionary>"#,
+        );
+        assert_eq!(repeated.entry_nodes, [0, 1, 0]);
+    }
 
     #[test]
     fn content_without_the_header_is_rejected() {

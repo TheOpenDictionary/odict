@@ -1,11 +1,6 @@
 use std::str::FromStr;
 
-use odict::{
-    graph::{CompiledDictionary, Relation},
-    lookup::LookupOptions,
-    schema::Dictionary,
-    OpenDictionary,
-};
+use odict::{graph::Relation, lookup::LookupOptions, schema::Dictionary, OpenDictionary};
 
 fn fixture() -> Dictionary {
     Dictionary::from_str(
@@ -35,67 +30,6 @@ fn round_trip(source: &Dictionary) -> Dictionary {
         .unwrap()
         .deserialize()
         .unwrap()
-}
-
-#[test]
-fn every_term_gets_one_node() {
-    let compiled = CompiledDictionary::from_dictionary(&fixture()).unwrap();
-
-    assert_eq!(compiled.terms.len(), compiled.nodes.len());
-    assert_eq!(compiled.terms.get_index_of("run"), Some(0));
-
-    // Terms that are only referenced get a node without entries.
-    let missing = compiled.terms.get_index_of("missing").unwrap();
-    assert!(compiled.nodes[missing].entries.is_empty());
-}
-
-#[test]
-fn links_are_stored_in_the_owning_entry() {
-    let compiled = fixture().build().unwrap();
-    let archived = compiled.contents().unwrap();
-    let node = |term| archived.terms.get_index_of(term).unwrap();
-
-    let run = &archived.nodes[node("run")].entries[0];
-    let sense = &run.etymologies[0].senses[0];
-    assert_eq!(
-        sense.lemma.as_ref().unwrap().target(node("run")).unwrap(),
-        node("run")
-    );
-    assert_eq!(
-        sense
-            .forms
-            .iter()
-            .map(|form| form.link.target(node("run")).unwrap())
-            .collect::<Vec<_>>(),
-        [node("ran"), node("running")]
-    );
-
-    let sprint = &archived.nodes[node("sprint")].entries[0];
-    assert_eq!(
-        sprint
-            .see_also
-            .as_ref()
-            .unwrap()
-            .target(node("sprint"))
-            .unwrap(),
-        node("run")
-    );
-}
-
-#[test]
-fn entry_order_is_only_stored_when_terms_repeat() {
-    let compile = |xml: &str| {
-        CompiledDictionary::from_dictionary(&Dictionary::from_str(xml).unwrap()).unwrap()
-    };
-
-    let unique =
-        compile(r#"<dictionary><entry term="b" see="a" /><entry term="a" /></dictionary>"#);
-    assert!(unique.entry_nodes.is_empty());
-
-    let repeated = compile(
-        r#"<dictionary><entry term="a" see="x" /><entry term="b" /><entry term="a" see="y" /></dictionary>"#,
-    );
-    assert_eq!(repeated.entry_nodes, [0, 1, 0]);
 }
 
 #[test]
