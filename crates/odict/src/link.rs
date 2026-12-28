@@ -1,28 +1,30 @@
-//! Stores references between terms as positions instead of names.
+//! How the schema structs are archived inside a compiled dictionary.
 //!
-//! [`EntryRef`](crate::schema::EntryRef) holds the name of a term. With
-//! [`AsLink`] it is archived as a [`Link`]: the distance to that term's entry
-//! or, for a term without an entry, its name.
+//! A compiled dictionary keeps every term once, in one list. The schema structs
+//! hold terms by name, so two of their fields are archived differently:
 //!
-//! A distance means nothing without the dictionary it belongs to, so both
-//! directions need help. The serializer has to know where each entry is
-//! ([`Linking`]), and the deserializer has to turn a distance back into a name
-//! ([`Resolving`]).
+//! - an entry's own term is not archived at all ([`Headword`]), because the
+//!   entry's place in the dictionary already says which term it is;
+//! - a reference to another term ([`AsLink`]) is archived as the distance to
+//!   that term.
+//!
+//! Neither means anything without the dictionary, so both directions need
+//! help. The serializer has to know where each term is ([`Linking`]), and the
+//! deserializer has to turn places back into names ([`Resolving`]).
 
 use core::{alloc::Layout, error::Error, fmt, ptr::NonNull};
 
 use rkyv::{
     rancor::{fail, Fallible, Source, Strategy},
     ser::{sharing::SharingState, Allocator, Positional, Sharing, Writer},
-    string::{ArchivedString, StringResolver},
     vec::{ArchivedVec, VecResolver},
     with::{ArchiveWith, DeserializeWith, SerializeWith},
-    Archive, Deserialize, Place, Serialize,
+    Archive, Archived, Deserialize, Place, Serialize,
 };
 
 use indexmap::IndexSet;
 
-use crate::intern::{Intern, Interning};
+use crate::intern::Interning;
 
 /// A serializer that knows where every term is stored.
 pub trait Linking<E = <Self as Fallible>::Error> {
@@ -30,14 +32,16 @@ pub trait Linking<E = <Self as Fallible>::Error> {
     /// entry starts.
     fn enter(&mut self, term: &str) -> Result<(), E>;
 
-    /// The distance from the current entry to the entry for a term, or `None`
-    /// if the term has no entry.
-    fn link(&mut self, term: &str) -> Result<Option<i32>, E>;
+    /// The distance from the current entry to a term.
+    fn link(&mut self, term: &str) -> Result<i32, E>;
 }
 
-/// A deserializer that knows which term a link leads to.
+/// A deserializer that knows which entry it is reading.
 pub trait Resolving<E = <Self as Fallible>::Error> {
-    /// The term of the entry at a distance from the entry being read.
+    /// The term of the entry being read.
+    fn headword(&self) -> Result<&str, E>;
+
+    /// The term at a distance from the entry being read.
     fn term(&self, distance: i32) -> Result<&str, E>;
 }
 
@@ -46,14 +50,18 @@ impl<S: Linking<E> + ?Sized, E> Linking<E> for Strategy<S, E> {
         S::enter(self, term)
     }
 
-    fn link(&mut self, term: &str) -> Result<Option<i32>, E> {
+    fn link(&mut self, term: &str) -> Result<i32, E> {
         S::link(self, term)
     }
 }
 
 impl<D: Resolving<E> + ?Sized, E> Resolving<E> for Strategy<D, E> {
-    fn term(&self, link: i32) -> Result<&str, E> {
-        D::term(self, link)
+    fn headword(&self) -> Result<&str, E> {
+        D::headword(self)
+    }
+
+    fn term(&self, distance: i32) -> Result<&str, E> {
+        D::term(self, distance)
     }
 }
 
@@ -68,8 +76,8 @@ impl fmt::Display for InvalidLink {
 
 impl Error for InvalidLink {}
 
-/// Archives an entry's term as usual, and tells the serializer that the links
-/// that follow start at this entry.
+/// Leaves an entry's term out of the archive, and tells the serializer that
+/// the links that follow start at this entry.
 ///
 /// The term has to be the first field of the entry, because fields are
 /// serialized in order.
@@ -77,80 +85,64 @@ impl Error for InvalidLink {}
 pub struct Headword;
 
 impl ArchiveWith<String> for Headword {
-    type Archived = ArchivedString;
-    type Resolver = StringResolver;
+    type Archived = ();
+    type Resolver = ();
 
-    fn resolve_with(term: &String, resolver: Self::Resolver, out: Place<Self::Archived>) {
-        ArchivedString::resolve_from_str(term, resolver, out);
-    }
+    fn resolve_with(_: &String, _: Self::Resolver, _: Place<Self::Archived>) {}
 }
 
 impl<S> SerializeWith<String, S> for Headword
 where
-    S: Linking + Writer + Fallible + ?Sized,
-    S::Error: Source,
+    S: Linking + Fallible + ?Sized,
 {
     fn serialize_with(term: &String, serializer: &mut S) -> Result<Self::Resolver, S::Error> {
-        serializer.enter(term)?;
-        ArchivedString::serialize_from_str(term, serializer)
+        serializer.enter(term)
     }
 }
 
-impl<D: Fallible + ?Sized> DeserializeWith<ArchivedString, String, D> for Headword {
-    fn deserialize_with(term: &ArchivedString, _: &mut D) -> Result<String, D::Error> {
-        Ok(term.as_str().to_string())
+impl<D> DeserializeWith<(), String, D> for Headword
+where
+    D: Resolving + Fallible + ?Sized,
+{
+    fn deserialize_with(_: &(), deserializer: &mut D) -> Result<String, D::Error> {
+        Ok(deserializer.headword()?.to_string())
     }
 }
 
-/// How a reference to a term is stored.
-#[derive(Clone, Debug, PartialEq, Eq, rkyv::Archive, rkyv::Serialize)]
-#[rkyv(derive(Debug, PartialEq, Eq))]
-pub enum Link {
-    /// The term has an entry, this many entries after the one that refers to
-    /// it. Related terms tend to be near each other in a dictionary, so
-    /// distances repeat and compress better than positions.
-    Entry(i32),
-    /// The term has no entry, so only its name is stored.
-    Stub(#[rkyv(with = Intern)] String),
-}
-
-/// Archives the name of a term as a [`Link`].
+/// Archives the name of a term as its distance from the entry that names it.
+///
+/// Related terms tend to be near each other in a dictionary, so distances
+/// repeat and compress better than positions.
 #[derive(Debug)]
 pub struct AsLink;
 
 impl ArchiveWith<String> for AsLink {
-    type Archived = ArchivedLink;
-    type Resolver = (Link, LinkResolver);
+    type Archived = Archived<i32>;
+    type Resolver = i32;
 
-    fn resolve_with(_: &String, (link, resolver): Self::Resolver, out: Place<Self::Archived>) {
-        link.resolve(resolver, out);
+    fn resolve_with(_: &String, distance: Self::Resolver, out: Place<Self::Archived>) {
+        out.write(Archived::<i32>::from_native(distance));
     }
 }
 
 impl<S> SerializeWith<String, S> for AsLink
 where
-    S: Linking + Interning<String> + Writer + Fallible + ?Sized,
-    S::Error: Source,
+    S: Linking + Fallible + ?Sized,
 {
     fn serialize_with(term: &String, serializer: &mut S) -> Result<Self::Resolver, S::Error> {
-        let link = match serializer.link(term)? {
-            Some(distance) => Link::Entry(distance),
-            None => Link::Stub(term.clone()),
-        };
-        let resolver = link.serialize(serializer)?;
-        Ok((link, resolver))
+        serializer.link(term)
     }
 }
 
-impl<D> DeserializeWith<ArchivedLink, String, D> for AsLink
+impl<D> DeserializeWith<Archived<i32>, String, D> for AsLink
 where
     D: Resolving + Fallible + ?Sized,
 {
-    fn deserialize_with(link: &ArchivedLink, deserializer: &mut D) -> Result<String, D::Error> {
-        Ok(match link {
-            ArchivedLink::Entry(distance) => deserializer.term(distance.to_native())?.to_string(),
-            ArchivedLink::Stub(term) => term.as_str().to_string(),
-        })
+    fn deserialize_with(
+        distance: &Archived<i32>,
+        deserializer: &mut D,
+    ) -> Result<String, D::Error> {
+        Ok(deserializer.term(distance.to_native())?.to_string())
     }
 }
 
@@ -190,13 +182,11 @@ where
         Ok(())
     }
 
-    fn link(&mut self, term: &str) -> Result<Option<i32>, E> {
-        let Some(target) = (self.position_of)(term) else {
-            return Ok(None);
-        };
-        match i32::try_from(i64::from(target) - self.source) {
-            Ok(distance) => Ok(Some(distance)),
-            Err(_) => fail!(InvalidLink),
+    fn link(&mut self, term: &str) -> Result<i32, E> {
+        let distance = (self.position_of)(term).map(|target| i64::from(target) - self.source);
+        match distance.map(i32::try_from) {
+            Some(Ok(distance)) => Ok(distance),
+            _ => fail!(InvalidLink),
         }
     }
 }

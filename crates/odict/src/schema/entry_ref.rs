@@ -5,14 +5,21 @@ use crate::serializable;
 serializable! {
   /// The name of another term.
   ///
-  /// Compiled dictionaries store a [`Link`](crate::graph::Link) to that term
-  /// instead. Use [`EntryView::term_at`](crate::graph::EntryView::term_at) to
-  /// get the name back.
+  /// Compiled dictionaries store how far away that term is instead of its
+  /// name. Use [`EntryView::term_at`](crate::graph::EntryView::term_at) to get
+  /// the name back.
   #[derive(Default)]
   pub struct EntryRef(
       #[rkyv(with = crate::link::AsLink)]
       pub String
   );
+}
+
+impl ArchivedEntryRef {
+    /// How many terms after the entry that holds this link its target is.
+    pub fn distance(&self) -> i32 {
+        self.0.to_native()
+    }
 }
 
 impl EntryRef {

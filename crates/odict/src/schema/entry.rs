@@ -41,7 +41,8 @@ serializable! {
   #[serde(rename = "entry")]
   pub struct Entry {
     // This has to stay the first field: `Headword` marks where the entry's
-    // links start from.
+    // links start from. A compiled dictionary keeps the term in its list of
+    // terms and not in the entry.
     #[serde(rename = "@term")]
     #[rkyv(with = crate::link::Headword)]
     pub term: String,
@@ -76,18 +77,6 @@ impl AsRef<Entry> for Entry {
 }
 
 impl Borrow<str> for Entry {
-    fn borrow(&self) -> &str {
-        self.term.as_str()
-    }
-}
-
-impl Hash for ArchivedEntry {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        self.term.as_str().hash(state);
-    }
-}
-
-impl Borrow<str> for ArchivedEntry {
     fn borrow(&self) -> &str {
         self.term.as_str()
     }

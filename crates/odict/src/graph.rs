@@ -1,31 +1,26 @@
 //! Compiled dictionaries, read as a graph of terms.
 //!
-//! An `.odict` file stores the same structs that are read from XML. Every term
-//! is a node, and every `see`, `lemma` and form is a [`Link`] to another term.
-//! A link to a term with an entry stores how many entries away it is. A term
-//! that is referred to but has no entry is a stub, and a link to one stores its
-//! name.
+//! An `.odict` file keeps every term once, in one list, and stores entries as
+//! the same structs that are read from XML. Every term is a node. A term that an
+//! entry refers to but that has no entry of its own is a stub: a node with a
+//! name and nothing else. Every `see`, `lemma` and form is a link, stored as the
+//! distance from the entry that holds it to its target.
 
-use std::collections::HashMap;
-
+use indexmap::IndexSet;
 use rkyv::{
     api::{deserialize_using, serialize_using},
     rancor::Source,
     ser::Serializer,
     util::{with_arena, AlignedVec},
+    with::{InlineAsBox, Map, MapNiche},
 };
 
 use crate::{
-    intern::{Interner, InterningAdapter},
+    intern::{Intern, Interner, InterningAdapter},
     link::{InvalidLink, LinkingAdapter, Resolving},
     preview::PreviewOptions,
-    schema::{ArchivedEntry, ArchivedEntryRef, Dictionary, Entry, EntrySet, FormKind},
+    schema::{ArchivedEntry, ArchivedEntryRef, Dictionary, Entry, EntrySet, FormKind, ID},
     Error, Result,
-};
-
-pub use crate::{
-    link::{ArchivedLink, Link},
-    schema::ArchivedDictionary,
 };
 
 /// Identifies the archive layout, and precedes the archive in the payload of
@@ -50,64 +45,71 @@ pub enum Relation {
     },
 }
 
+/// What an `.odict` file stores.
+///
+/// It borrows the entries, so compiling doesn't copy them.
+#[derive(rkyv::Archive, rkyv::Serialize)]
+pub struct Compiled<'a> {
+    pub id: ID,
+    #[rkyv(with = Map<Intern>)]
+    pub name: Option<String>,
+    /// Every term. Entries keep their source order, and each stub follows the
+    /// entry that first refers to it, so that related terms stay close.
+    pub(crate) terms: IndexSet<String>,
+    /// The entry for each of `terms`, in the same order. Stubs have none.
+    #[rkyv(with = Map<MapNiche<InlineAsBox>>)]
+    pub(crate) nodes: Vec<Option<&'a Entry>>,
+}
+
+/// A compiled dictionary, as it is stored.
+pub type ArchivedDictionary = ArchivedCompiled<'static>;
+
 /// An entry in a compiled dictionary.
 ///
-/// A stored entry refers to other terms by position, which only its dictionary
-/// can turn into names. This pairs the two. Use [`EntryView::deserialize`] to get
-/// a complete [`Entry`].
+/// A stored entry doesn't hold its own term or the names of the terms it
+/// links to, only how far away they are, which its dictionary can turn into
+/// names. This pairs the two. Use [`EntryView::deserialize`] to get a complete
+/// [`Entry`].
 #[derive(Clone, Copy)]
 pub struct EntryView<'a> {
     pub term: &'a str,
     dictionary: &'a ArchivedDictionary,
-    /// Where the entry is among the dictionary's entries.
-    position: usize,
+    /// Where the entry's term is among the dictionary's terms.
+    node: usize,
     entry: &'a ArchivedEntry,
 }
 
 impl std::fmt::Debug for EntryView<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        self.entry.fmt(f)
+        f.debug_struct("EntryView")
+            .field("term", &self.term)
+            .field("entry", &self.entry)
+            .finish_non_exhaustive()
     }
 }
 
 impl<'a> EntryView<'a> {
-    fn new(dictionary: &'a ArchivedDictionary, position: usize, entry: &'a ArchivedEntry) -> Self {
-        Self {
-            term: entry.term.as_str(),
-            dictionary,
-            position,
-            entry,
-        }
-    }
-
     /// The name of the term that one of this entry's links points to.
-    pub fn term_at(&self, link: &'a ArchivedEntryRef) -> Result<&'a str> {
-        match &link.0 {
-            ArchivedLink::Stub(term) => Ok(term.as_str()),
-            ArchivedLink::Entry(_) => match self.entry_at(link)? {
-                Some(entry) => Ok(entry.term),
-                None => Err(invalid_link()),
-            },
-        }
+    pub fn term_at(&self, link: &ArchivedEntryRef) -> Result<&'a str> {
+        self.target(link)
+            .and_then(|node| self.dictionary.terms.get_index(node))
+            .map(|term| term.as_str())
+            .ok_or_else(invalid_link)
     }
 
     /// Follows one of this entry's links to its entry, without looking the
     /// term up. Returns `None` if the link points to a stub.
-    pub fn entry_at(&self, link: &ArchivedEntryRef) -> Result<Option<EntryView<'a>>> {
-        let ArchivedLink::Entry(distance) = &link.0 else {
-            return Ok(None);
-        };
-        self.at_distance(distance.to_native())
-            .map(Some)
-            .ok_or_else(invalid_link)
+    pub fn entry_at(&self, link: &ArchivedEntryRef) -> Option<EntryView<'a>> {
+        self.dictionary.entry_at_node(self.target(link)?)
     }
 
-    fn at_distance(&self, distance: i32) -> Option<EntryView<'a>> {
-        let target = self
-            .position
-            .checked_add_signed(isize::try_from(distance).ok()?)?;
-        let entry = self.dictionary.entries.get_index(target)?;
-        Some(EntryView::new(self.dictionary, target, entry))
+    fn target(&self, link: &ArchivedEntryRef) -> Option<usize> {
+        self.at_distance(link.distance())
+    }
+
+    fn at_distance(&self, distance: i32) -> Option<usize> {
+        self.node
+            .checked_add_signed(isize::try_from(distance).ok()?)
     }
 
     pub fn rank(&self) -> Option<u32> {
@@ -156,7 +158,7 @@ impl<'a> EntryView<'a> {
                     kind: form
                         .kind
                         .as_ref()
-                        .map(|kind| deserialize_archived::<FormKind>(kind))
+                        .map(deserialize_archived::<FormKind>)
                         .transpose()?,
                     tags: form.tags.iter().map(|tag| tag.to_string()).collect(),
                 };
@@ -167,24 +169,55 @@ impl<'a> EntryView<'a> {
     }
 }
 
-/// Turns an entry's links back into names when it is deserialized.
+/// Gives an entry its names back when it is deserialized.
 struct Names<'a>(EntryView<'a>);
 
 impl<E: Source> Resolving<E> for Names<'_> {
+    fn headword(&self) -> std::result::Result<&str, E> {
+        Ok(self.0.term)
+    }
+
     fn term(&self, distance: i32) -> std::result::Result<&str, E> {
-        match self.0.at_distance(distance) {
-            Some(entry) => Ok(entry.term),
+        let entry = &self.0;
+        let term = entry
+            .at_distance(distance)
+            .and_then(|node| entry.dictionary.terms.get_index(node));
+        match term {
+            Some(term) => Ok(term.as_str()),
             None => rkyv::rancor::fail!(InvalidLink),
         }
     }
 }
 
+/// Lists every term of a dictionary: entries in source order, and each stub
+/// right after the entry that first refers to it.
+fn terms(dictionary: &Dictionary) -> IndexSet<String> {
+    let mut terms = IndexSet::with_capacity(dictionary.entries.len());
+    for entry in dictionary.entries.iter() {
+        terms.insert(entry.term.clone());
+        for term in entry.references() {
+            if !dictionary.entries.contains(term.as_ref()) {
+                terms.insert(term.to_string());
+            }
+        }
+    }
+    terms
+}
+
 /// Serializes a dictionary as the content of an `.odict` file.
 pub(crate) fn serialize(dictionary: &Dictionary) -> Result<AlignedVec> {
-    let position_of = |term: &str| {
-        let position = dictionary.entries.get_index_of(term)?;
-        u32::try_from(position).ok()
+    let terms = terms(dictionary);
+    let nodes = terms
+        .iter()
+        .map(|term| dictionary.entries.get(term.as_str()))
+        .collect();
+    let compiled = Compiled {
+        id: dictionary.id.clone(),
+        name: dictionary.name.clone(),
+        terms,
+        nodes,
     };
+    let position_of = |term: &str| u32::try_from(compiled.terms.get_index_of(term)?).ok();
 
     let archive = with_arena(|arena| {
         let mut serializer = LinkingAdapter::new(
@@ -194,7 +227,7 @@ pub(crate) fn serialize(dictionary: &Dictionary) -> Result<AlignedVec> {
             ),
             position_of,
         );
-        serialize_using::<_, rkyv::rancor::Error>(dictionary, &mut serializer)?;
+        serialize_using::<_, rkyv::rancor::Error>(&compiled, &mut serializer)?;
         Ok(serializer.into_serializer().into_serializer().into_writer())
     })
     .map_err(Error::InvalidBuffer)?;
@@ -225,14 +258,11 @@ fn invalid_link() -> Error {
 impl ArchivedDictionary {
     /// Iterates over every entry, in source order.
     pub fn iter_entries(&self) -> impl Iterator<Item = EntryView<'_>> {
-        self.entries
-            .iter()
-            .enumerate()
-            .map(move |(position, entry)| EntryView::new(self, position, entry))
+        (0..self.nodes.len()).filter_map(move |node| self.entry_at_node(node))
     }
 
     pub fn entry_count(&self) -> usize {
-        self.entries.len()
+        self.nodes.iter().filter(|node| node.is_some()).count()
     }
 
     /// Gets the entry for a term. Stubs have none.
@@ -240,13 +270,21 @@ impl ArchivedDictionary {
     /// For case-insensitive matching and redirects, see the
     /// [`lookup`](crate::core::lookup) module.
     pub fn resolve(&self, term: &str) -> Option<EntryView<'_>> {
-        self.entries
-            .get_full(term)
-            .map(|(position, entry)| EntryView::new(self, position, entry))
+        self.entry_at_node(self.terms.get_index_of(term)?)
+    }
+
+    fn entry_at_node(&self, node: usize) -> Option<EntryView<'_>> {
+        let entry = self.nodes.get(node)?.as_ref()?;
+        Some(EntryView {
+            term: self.terms.get_index(node)?.as_str(),
+            dictionary: self,
+            node,
+            entry,
+        })
     }
 
     pub fn deserialize(&self) -> Result<Dictionary> {
-        let mut entries = EntrySet::with_capacity(self.entries.len());
+        let mut entries = EntrySet::with_capacity(self.nodes.len());
         for entry in self.iter_entries() {
             entries.insert(entry.deserialize()?);
         }
@@ -263,39 +301,28 @@ impl ArchivedDictionary {
     ///
     /// Files don't store incoming links, so this reads the whole dictionary.
     pub fn connected_relationships(&self, term: &str) -> Result<Option<Vec<TermRelationship<'_>>>> {
-        // Entries are the first nodes. Stubs follow, in the order they are met.
-        let entries = self.entries.len();
-        let mut stubs = HashMap::new();
-        let mut links = Vec::new();
-        for (source, entry) in self.iter_entries().enumerate() {
-            for (link, relation) in entry.links()? {
-                let target = match entry.entry_at(link)? {
-                    Some(target) => target.position,
-                    None => {
-                        let next = entries + stubs.len();
-                        *stubs.entry(entry.term_at(link)?).or_insert(next)
-                    }
-                };
-                links.push((source, target, entry.term, entry.term_at(link)?, relation));
-            }
-        }
-        let start = self.entries.get_index_of(term);
-        let Some(start) = start.or_else(|| stubs.get(term).copied()) else {
+        let Some(start) = self.terms.get_index_of(term) else {
             return Ok(None);
         };
 
-        let mut groups = Groups::new(entries + stubs.len());
-        for (source, target, ..) in &links {
-            groups.join(*source, *target);
+        let mut groups = Groups::new(self.terms.len());
+        for entry in self.iter_entries() {
+            for (link, _) in entry.links()? {
+                let target = entry.target(link).filter(|node| *node < self.terms.len());
+                groups.join(entry.node, target.ok_or_else(invalid_link)?);
+            }
         }
-        let group = groups.find(start);
 
+        let group = groups.find(start);
         let mut relationships = Vec::new();
-        for (node, _, source, target, relation) in links {
-            if groups.find(node) == group {
+        for entry in self.iter_entries() {
+            if groups.find(entry.node) != group {
+                continue;
+            }
+            for (link, relation) in entry.links()? {
                 relationships.push(TermRelationship {
-                    source,
-                    target,
+                    source: entry.term,
+                    target: entry.term_at(link)?,
                     relation,
                 });
             }
@@ -342,6 +369,56 @@ mod tests {
 
     use super::*;
     use crate::OpenDictionary;
+
+    fn build(xml: &str) -> OpenDictionary {
+        Dictionary::from_str(xml).unwrap().build().unwrap()
+    }
+
+    #[test]
+    fn stubs_follow_the_entry_that_first_refers_to_them() {
+        let compiled = build(
+            r#"<dictionary>
+                <entry term="run">
+                    <ety><sense lemma="move"><form term="ran" /><form term="running" /></sense></ety>
+                </entry>
+                <entry term="ran" see="run" />
+                <entry term="sprint" see="running" />
+            </dictionary>"#,
+        );
+        let dictionary = compiled.contents().unwrap();
+        let terms = dictionary.terms.iter().map(|term| term.as_str());
+
+        assert_eq!(
+            terms.collect::<Vec<_>>(),
+            ["run", "move", "running", "ran", "sprint"]
+        );
+        assert_eq!(dictionary.entry_count(), 3);
+        assert_eq!(dictionary.lexicon(), ["ran", "run", "sprint"]);
+        assert!(dictionary.resolve("running").is_none());
+    }
+
+    #[test]
+    fn links_lead_to_entries_without_a_lookup() {
+        let compiled = build(
+            r#"<dictionary>
+                <entry term="run"><ety><sense><definition value="move fast" /></sense></ety></entry>
+                <entry term="sprint" see="run" />
+                <entry term="lost" see="missing" />
+            </dictionary>"#,
+        );
+        let dictionary = compiled.contents().unwrap();
+
+        let sprint = dictionary.resolve("sprint").unwrap();
+        let link = sprint.entry.see_also.as_ref().unwrap();
+        assert_eq!(link.distance(), -1);
+        assert_eq!(sprint.entry_at(link).unwrap().term, "run");
+
+        // A stub has a name, but no entry to follow the link to.
+        let lost = dictionary.resolve("lost").unwrap();
+        let link = lost.entry.see_also.as_ref().unwrap();
+        assert_eq!(lost.term_at(link).unwrap(), "missing");
+        assert!(lost.entry_at(link).is_none());
+    }
 
     #[test]
     fn terms_are_stored_once() {
