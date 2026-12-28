@@ -602,15 +602,10 @@ mod tests {
     }
 
     #[test]
-    fn entry_order_is_only_stored_when_terms_repeat() {
+    fn entry_order_is_not_stored_when_terms_are_unique() {
         let unique =
             compile(r#"<dictionary><entry term="b" see="a" /><entry term="a" /></dictionary>"#);
         assert!(unique.entry_nodes.is_empty());
-
-        let repeated = compile(
-            r#"<dictionary><entry term="a" see="x" /><entry term="b" /><entry term="a" see="y" /></dictionary>"#,
-        );
-        assert_eq!(repeated.entry_nodes, [0, 1, 0]);
     }
 
     #[test]

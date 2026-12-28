@@ -32,5 +32,6 @@ async fn main() {
         ctx.stderr
             .write_line(format!("{}", style(format!("Error: {e}")).red()).as_str())
             .unwrap();
+        std::process::exit(1);
     }
 }

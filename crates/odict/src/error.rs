@@ -58,6 +58,9 @@ pub enum Error {
     #[error("The input does not have a valid ODict file signature")]
     InvalidSignature,
 
+    #[error("{0}")]
+    DuplicateTerms(String),
+
     #[error("Redirect loop detected: {0}")]
     RedirectLoop(String),
 

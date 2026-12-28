@@ -40,26 +40,6 @@ fn reconstruction_preserves_relationships() {
 }
 
 #[test]
-fn reconstruction_preserves_entries_that_share_a_term() {
-    let source = Dictionary::from_str(
-        r#"<dictionary>
-            <entry term="a" see="x" />
-            <entry term="b" />
-            <entry term="a" see="y" />
-            <entry term="a"><ety><sense pos="n" lemma="z"><form term="as" /></sense></ety></entry>
-        </dictionary>"#,
-    )
-    .unwrap();
-    let reconstructed = round_trip(&source);
-
-    // `IndexSet` equality ignores order, which has to survive as well.
-    assert_eq!(
-        reconstructed.entries.iter().collect::<Vec<_>>(),
-        source.entries.iter().collect::<Vec<_>>()
-    );
-}
-
-#[test]
 fn reconstruction_preserves_senses_that_differ_only_by_relationship() {
     let source = Dictionary::from_str(
         r#"<dictionary>

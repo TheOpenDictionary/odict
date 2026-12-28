@@ -222,8 +222,12 @@ impl Dictionary {
     /// # Errors
     ///
     /// Returns an error if:
+    /// - Two entries share a term ([`Error::DuplicateTerms`])
     /// - Dictionary serialization fails
     /// - Memory allocation fails
+    ///
+    /// A `see`, `lemma` or form that names a term without an entry is not an
+    /// error. Use [`Dictionary::unresolved_references`] to find those.
     ///
     /// # Examples
     ///
@@ -238,6 +242,8 @@ impl Dictionary {
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     pub fn build(&self) -> crate::Result<OpenDictionary> {
+        self.require_unique_terms()?;
+
         let dict = OpenDictionary {
             signature: String::from_utf8_lossy(SIGNATURE).to_string(),
             version: VERSION.clone(),

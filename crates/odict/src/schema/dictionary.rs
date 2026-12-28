@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::str::FromStr;
 
 use super::{entry::Entry, id::ID};
+use crate::core::validate::{duplicate_terms_message, repeated_terms};
 
 pub type EntrySet = IndexSet<Entry>;
 
@@ -17,8 +18,23 @@ pub struct Dictionary {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub name: Option<String>,
 
-    #[serde(default, rename = "entry")]
+    #[serde(default, rename = "entry", deserialize_with = "unique_entries")]
     pub entries: EntrySet,
+}
+
+/// Reads the entries, and fails if any two share a term.
+fn unique_entries<'de, D>(deserializer: D) -> Result<EntrySet, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let entries = Vec::<Entry>::deserialize(deserializer)?;
+    let duplicates = repeated_terms(entries.iter().map(|entry| entry.term.as_str()));
+    if !duplicates.is_empty() {
+        return Err(serde::de::Error::custom(duplicate_terms_message(
+            &duplicates,
+        )));
+    }
+    Ok(entries.into_iter().collect())
 }
 
 impl FromStr for Dictionary {

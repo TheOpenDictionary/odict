@@ -72,9 +72,9 @@ impl Dictionary {
 
     /// Merge another dictionary into this dictionary.
     ///
-    /// This method adds all entries from the source dictionary that are not
-    /// already present in this dictionary. Duplicate entries (based on the
-    /// entry's equality implementation) are automatically filtered out.
+    /// This method adds every entry from the source dictionary whose term this
+    /// dictionary doesn't have yet. When both have an entry for a term, this
+    /// dictionary's entry is kept, because a term can only have one entry.
     ///
     /// # Arguments
     ///
@@ -101,7 +101,7 @@ impl Dictionary {
     /// in the source dictionary. Each entry is checked for existence before insertion.
     pub fn merge(&mut self, dictionary: &Dictionary) {
         for entry in dictionary.entries.iter() {
-            if !self.entries.contains(entry) {
+            if !self.entries.contains(entry.term.as_str()) {
                 self.entries.insert(entry.clone());
             }
         }

@@ -68,6 +68,7 @@ pub mod rank;
 pub mod read;
 pub mod resolve;
 pub mod split;
+pub mod validate;
 pub mod version;
 pub mod write;
 
