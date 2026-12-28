@@ -46,7 +46,9 @@ jobs:
           experimental: true
       - name: Install lint tools
         run: |
-          mise --no-hooks install rust npm:oxlint
+          # The lockfile pins oxlint's dependencies with mise's built-in npm installer,
+          # so install it that way, not with the npm this workflow uses for yarn.
+          MISE_NPM_PACKAGE_MANAGER=aube mise --no-hooks install rust npm:oxlint
           mise --no-hooks install -C node node yarn
       - name: Install clippy
         run: rustup component add clippy
