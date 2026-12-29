@@ -415,265 +415,290 @@ fn visit(path: &mut Vec<String>, term: &str) -> crate::Result<()> {
     Ok(())
 }
 
-macro_rules! lookup {
-    ($tys:ident, $ret:ty, $vis:vis $lookup:ident, $split:ident) => {
-        impl $tys {
-            #[doc = r#"Attempt to find a single entry by term.
+/// A dictionary that lookups can search.
+///
+/// There are two: a [`Dictionary`], which holds its entries in memory, and a
+/// compiled [`ArchivedDictionary`], which reads them from the bytes of a file.
+/// The steps of a lookup are the same for both and are written once, in the
+/// functions below. This trait is the little they need from a dictionary.
+trait Searchable: Sync {
+    /// How this dictionary hands out one of its entries without copying it.
+    type Found<'a>: Copy + Send
+    where
+        Self: 'a;
 
-This helper supports optional redirect following and an optional
-case-insensitive retry (lowercasing the query) when configured.
+    /// The entry for exactly this term.
+    fn find<'a>(&'a self, term: &str) -> Option<Self::Found<'a>>;
 
-Returns Some(LookupResult) on a match, or None if not found."#]
-            fn find_entry<'a>(
-                &'a self,
-                follow: &bool,
-                insensitive: &bool,
-                query: &str,
-                directed_from: Option<$ret>,
-                path: &mut Vec<String>,
-            ) -> crate::Result<Option<LookupResult<$ret>>> {
-                visit(path, query)?;
-
-                // Try exact match first
-                if let Some(entry) = self.find_exact(query) {
-                    let result = self.follow_entry(follow, insensitive, entry, directed_from, path);
-
-                    path.pop();
-
-                    return result;
-                }
-
-                // If insensitive flag is true and exact match failed, try with lowercase
-                if *insensitive {
-                    let query_lower = query.to_lowercase();
-
-                    // Only try lowercase if it's different from the original query
-                    if query_lower != query {
-                        if let Ok(Some(result)) =
-                            self.find_entry(follow, insensitive, &query_lower, directed_from, path)
-                        {
-                            path.pop();
-                            return Ok(Some(result));
-                        }
-                    }
-                }
-
-                // Remove from path since we're not following any redirects
-                path.pop();
-
-                Ok(None)
-            }
-
-            #[doc = r#"Follows an entry's redirect, if it has one and `follow` is set.
-
-`path` holds the terms that led to the entry, the entry's own term included."#]
-            fn follow_entry<'a>(
-                &'a self,
-                follow: &bool,
-                insensitive: &bool,
-                entry: $ret,
-                directed_from: Option<$ret>,
-                path: &mut Vec<String>,
-            ) -> crate::Result<Option<LookupResult<$ret>>> {
-                // Entries with etymologies are never treated as redirects
-                let redirect = if *follow {
-                    self.redirect(entry)?
-                } else {
-                    None
-                };
-
-                let Some((also, target)) = redirect else {
-                    return Ok(Some(LookupResult {
-                        entry,
-                        directed_from,
-                    }));
-                };
-
-                let directed_from = directed_from.or(Some(entry));
-
-                // The target isn't known yet, or has no entry under this exact
-                // name, so look it up
-                let Some(target) = target else {
-                    return self.find_entry(follow, insensitive, also, directed_from, path);
-                };
-
-                visit(path, also)?;
-
-                let result = self.follow_entry(follow, insensitive, target, directed_from, path);
-
-                path.pop();
-
-                result
-            }
-
-            fn perform_split<'a>(
-                &'a self,
-                query: &str,
-                options: &crate::split::SplitOptions,
-            ) -> crate::Result<Vec<LookupResult<$ret>>> {
-                let crate::split::SplitOptions {
-                    threshold,
-                    follow,
-                    insensitive,
-                } = options;
-
-                let chars: Vec<_> = query.chars().collect();
-                let mut results: Vec<LookupResult<$ret>> = Vec::new();
-                let mut start = 0;
-                let mut end = chars.len();
-
-                while start < end {
-                    let substr: String = chars[start..end].iter().collect();
-                    let mut path = Vec::new();
-
-                    match self.find_entry(follow, insensitive, substr.as_str(), None, &mut path) {
-                        Ok(Some(result)) => {
-                            results.push(result);
-                            start = end;
-                            end = chars.len();
-                        }
-                        Ok(None) => {
-                            if end - start <= *threshold {
-                                start = end;
-                                end = chars.len();
-                            } else {
-                                end -= 1;
-                            }
-                        }
-                        Err(e) => return Err(e),
-                    }
-                }
-
-                Ok(results)
-            }
-
-            #[doc = r#"Perform lookup for a single query using the provided options.
-
-Depending on the strategy, this may return zero or more results."#]
-            fn perform_lookup<'a, Options>(
-                &'a self,
-                query: &str,
-                options: Options,
-            ) -> crate::Result<Vec<LookupResult<$ret>>>
-            where
-                Options: AsRef<LookupOptions> + Send + Sync,
-            {
-                let LookupOptions {
-                    follow,
-                    strategy,
-                    insensitive,
-                } = options.as_ref();
-
-                let mut path = Vec::new();
-
-                if let Some(result) =
-                    self.find_entry(follow, insensitive, query, None, &mut path)?
-                {
-                    return Ok(vec![result]);
-                }
-
-                if let LookupStrategy::Split(min_length) = strategy {
-                    let split_opts = crate::split::SplitOptions::default()
-                        .threshold(*min_length)
-                        .follow(*follow)
-                        .insensitive(*insensitive);
-
-                    return self.perform_split(query, &split_opts);
-                }
-
-                Ok(vec![])
-            }
-
-            $vis fn $split<'a, Query, Options>(
-                &'a self,
-                queries: &Vec<Query>,
-                options: Options,
-            ) -> crate::Result<Vec<LookupResult<$ret>>>
-            where
-                Query: AsRef<str> + Send + Sync,
-                Options: AsRef<crate::split::SplitOptions> + Send + Sync,
-            {
-                queries
-                    .par_iter()
-                    .map(|q| self.perform_split(q.as_ref(), options.as_ref()))
-                    .collect::<crate::Result<Vec<_>>>()
-                    .map(|v| v.into_iter().flatten().collect())
-            }
-
-            #[doc = r#"Lookup multiple queries in parallel.
-
-Each query is processed independently with the provided options.
-
-Returns all matches without a guaranteed order.
-
-Examples
---------
-```rust
-use odict::{OpenDictionary, LookupOptions, LookupStrategy};
-# fn demo(dict: &odict::OpenDictionary) -> odict::Result<()> {
-let archived = dict.contents()?;
-let queries = vec!["hello", "world"];
-let options = LookupOptions::default()
-    .insensitive(true)
-    .strategy(LookupStrategy::Exact);
-let results = archived.lookup(&queries, options)?;
-# Ok(())
-# }
-```"#]
-            $vis fn $lookup<'a, 'b, Query, Options>(
-                &'a self,
-                queries: &'b Vec<Query>,
-                options: Options,
-            ) -> crate::Result<Vec<LookupResult<$ret>>>
-            where
-                Query: AsRef<str> + Send + Sync,
-                Options: AsRef<LookupOptions> + Send + Sync,
-            {
-                let results = queries
-                    .par_iter()
-                    .map(|query| self.perform_lookup(query.as_ref(), &options))
-                    .collect::<crate::Result<Vec<_>>>()?
-                    .into_iter()
-                    .flatten()
-                    .collect::<Vec<LookupResult<$ret>>>();
-
-                Ok(results)
-            }
-        }
-    };
+    /// The term an entry redirects to, if it is a redirect: it has a `see`
+    /// and no etymologies of its own. The target's entry comes with it when
+    /// the dictionary can get to it without a search.
+    fn redirect<'a>(
+        &'a self,
+        entry: Self::Found<'a>,
+    ) -> crate::Result<Option<Redirect<'a, Self::Found<'a>>>>;
 }
 
-lookup!(Dictionary, &'a Entry, pub lookup, split);
-lookup!(ArchivedDictionary, EntryView<'a>, pub(crate) lookup_views, split_views);
+/// Where a redirect leads: the term, and its entry if it is already known.
+type Redirect<'a, E> = (&'a str, Option<E>);
 
-impl Dictionary {
-    fn find_exact(&self, term: &str) -> Option<&Entry> {
+impl Searchable for Dictionary {
+    type Found<'a> = &'a Entry;
+
+    fn find<'a>(&'a self, term: &str) -> Option<&'a Entry> {
         self.resolve(term)
     }
 
-    /// The term an entry redirects to. Its entry has to be looked up.
-    fn redirect<'a>(
-        &'a self,
-        entry: &'a Entry,
-    ) -> crate::Result<Option<(&'a str, Option<&'a Entry>)>> {
+    /// The target is only known by name, so its entry has to be looked up.
+    fn redirect<'a>(&'a self, entry: &'a Entry) -> crate::Result<Option<Redirect<'a, &'a Entry>>> {
         Ok(entry.redirect_target().map(|term| (term, None)))
     }
 }
 
-impl ArchivedDictionary {
-    fn find_exact(&self, term: &str) -> Option<EntryView<'_>> {
+impl Searchable for ArchivedDictionary {
+    type Found<'a> = EntryView<'a>;
+
+    fn find<'a>(&'a self, term: &str) -> Option<EntryView<'a>> {
         self.view(term)
     }
 
-    /// The term an entry redirects to, with its entry if it has one. A compiled
-    /// entry links to its target, so nothing has to be looked up.
+    /// A compiled entry links to its target, so the target's entry is found
+    /// without a search.
     fn redirect<'a>(
         &'a self,
         entry: EntryView<'a>,
-    ) -> crate::Result<Option<(&'a str, Option<EntryView<'a>>)>> {
+    ) -> crate::Result<Option<Redirect<'a, EntryView<'a>>>> {
         entry.redirect()
     }
+}
 
+/// Finds the entry for a term, then follows its redirects if `follow` is set.
+///
+/// If the term has no entry and `insensitive` is set, the term is tried again
+/// in lowercase.
+///
+/// `path` holds the terms that redirects have led through so far. It is how a
+/// circle of redirects is noticed.
+fn find_entry<'a, S: Searchable + ?Sized>(
+    source: &'a S,
+    follow: bool,
+    insensitive: bool,
+    query: &str,
+    directed_from: Option<S::Found<'a>>,
+    path: &mut Vec<String>,
+) -> crate::Result<Option<LookupResult<S::Found<'a>>>> {
+    visit(path, query)?;
+
+    let result = match source.find(query) {
+        Some(entry) => follow_entry(source, follow, insensitive, entry, directed_from, path),
+        None if insensitive => {
+            let lowercase = query.to_lowercase();
+
+            if lowercase == query {
+                Ok(None)
+            } else {
+                // A failure on this second try counts as no match
+                let retry =
+                    find_entry(source, follow, insensitive, &lowercase, directed_from, path);
+                Ok(retry.ok().flatten())
+            }
+        }
+        None => Ok(None),
+    };
+
+    path.pop();
+
+    result
+}
+
+/// Follows an entry's redirect, if it has one and `follow` is set. Otherwise
+/// the entry itself is the result.
+///
+/// `path` holds the terms that led to the entry, the entry's own term included.
+fn follow_entry<'a, S: Searchable + ?Sized>(
+    source: &'a S,
+    follow: bool,
+    insensitive: bool,
+    entry: S::Found<'a>,
+    directed_from: Option<S::Found<'a>>,
+    path: &mut Vec<String>,
+) -> crate::Result<Option<LookupResult<S::Found<'a>>>> {
+    let redirect = if follow {
+        source.redirect(entry)?
+    } else {
+        None
+    };
+
+    let Some((target_term, target)) = redirect else {
+        return Ok(Some(LookupResult {
+            entry,
+            directed_from,
+        }));
+    };
+
+    // Results name the entry that the first redirect started from
+    let directed_from = directed_from.or(Some(entry));
+
+    // The target's entry isn't known, so look the term up
+    let Some(target) = target else {
+        return find_entry(
+            source,
+            follow,
+            insensitive,
+            target_term,
+            directed_from,
+            path,
+        );
+    };
+
+    visit(path, target_term)?;
+
+    let result = follow_entry(source, follow, insensitive, target, directed_from, path);
+
+    path.pop();
+
+    result
+}
+
+/// Splits a query into the longest pieces that have entries, from left to
+/// right. A piece of `threshold` characters or fewer that has no entry is
+/// skipped.
+fn split_query<'a, S: Searchable + ?Sized>(
+    source: &'a S,
+    query: &str,
+    options: &crate::split::SplitOptions,
+) -> crate::Result<Vec<LookupResult<S::Found<'a>>>> {
+    let crate::split::SplitOptions {
+        threshold,
+        follow,
+        insensitive,
+    } = options;
+
+    let chars: Vec<_> = query.chars().collect();
+    let mut results = Vec::new();
+    let mut start = 0;
+    let mut end = chars.len();
+
+    while start < end {
+        let piece: String = chars[start..end].iter().collect();
+        let mut path = Vec::new();
+
+        match find_entry(source, *follow, *insensitive, &piece, None, &mut path)? {
+            Some(result) => {
+                results.push(result);
+                start = end;
+                end = chars.len();
+            }
+            None if end - start <= *threshold => {
+                start = end;
+                end = chars.len();
+            }
+            None => end -= 1,
+        }
+    }
+
+    Ok(results)
+}
+
+/// Looks one query up. If nothing matches it whole and the strategy is
+/// [`LookupStrategy::Split`], the query is split instead.
+fn lookup_query<'a, S: Searchable + ?Sized>(
+    source: &'a S,
+    query: &str,
+    options: &LookupOptions,
+) -> crate::Result<Vec<LookupResult<S::Found<'a>>>> {
+    let LookupOptions {
+        follow,
+        strategy,
+        insensitive,
+    } = options;
+
+    let mut path = Vec::new();
+
+    if let Some(result) = find_entry(source, *follow, *insensitive, query, None, &mut path)? {
+        return Ok(vec![result]);
+    }
+
+    match strategy {
+        LookupStrategy::Exact => Ok(vec![]),
+        LookupStrategy::Split(min_length) => {
+            let split_options = crate::split::SplitOptions::default()
+                .threshold(*min_length)
+                .follow(*follow)
+                .insensitive(*insensitive);
+
+            split_query(source, query, &split_options)
+        }
+    }
+}
+
+/// Runs one of the functions above over every query, in parallel, and
+/// gathers the results.
+fn for_each_query<Query, R>(
+    queries: &[Query],
+    run: impl Fn(&str) -> crate::Result<Vec<R>> + Sync,
+) -> crate::Result<Vec<R>>
+where
+    Query: AsRef<str> + Sync,
+    R: Send,
+{
+    let per_query = queries
+        .par_iter()
+        .map(|query| run(query.as_ref()))
+        .collect::<crate::Result<Vec<_>>>()?;
+
+    Ok(per_query.into_iter().flatten().collect())
+}
+
+impl Dictionary {
+    /// Lookup multiple queries in parallel.
+    ///
+    /// Each query is processed independently with the provided options.
+    /// Matches come back without a guaranteed order, and borrow their entries
+    /// from the dictionary.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use odict::{Dictionary, LookupOptions, LookupStrategy};
+    /// # fn demo(dict: &Dictionary) -> odict::Result<()> {
+    /// let queries = vec!["hello", "world"];
+    /// let options = LookupOptions::default()
+    ///     .insensitive(true)
+    ///     .strategy(LookupStrategy::Exact);
+    /// let results = dict.lookup(&queries, options)?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    #[allow(clippy::ptr_arg)] // a slice would do, but this is the published signature
+    pub fn lookup<'a, Query, Options>(
+        &'a self,
+        queries: &Vec<Query>,
+        options: Options,
+    ) -> crate::Result<Vec<LookupResult<&'a Entry>>>
+    where
+        Query: AsRef<str> + Send + Sync,
+        Options: AsRef<LookupOptions> + Send + Sync,
+    {
+        for_each_query(queries, |query| lookup_query(self, query, options.as_ref()))
+    }
+
+    /// Splits each query into the longest terms that have entries.
+    #[allow(clippy::ptr_arg)] // a slice would do, but this is the published signature
+    pub fn split<'a, Query, Options>(
+        &'a self,
+        queries: &Vec<Query>,
+        options: Options,
+    ) -> crate::Result<Vec<LookupResult<&'a Entry>>>
+    where
+        Query: AsRef<str> + Send + Sync,
+        Options: AsRef<crate::split::SplitOptions> + Send + Sync,
+    {
+        for_each_query(queries, |query| split_query(self, query, options.as_ref()))
+    }
+}
+
+impl ArchivedDictionary {
     /// Lookup multiple queries in parallel.
     ///
     /// Each query is processed independently with the provided options, and
@@ -697,6 +722,7 @@ impl ArchivedDictionary {
     /// # Ok(())
     /// # }
     /// ```
+    #[allow(clippy::ptr_arg)] // a slice would do, but this is the published signature
     pub fn lookup<Query, Options>(
         &self,
         queries: &Vec<Query>,
@@ -706,11 +732,14 @@ impl ArchivedDictionary {
         Query: AsRef<str> + Send + Sync,
         Options: AsRef<LookupOptions> + Send + Sync,
     {
-        deserialize_results(self.lookup_views(queries, options)?)
+        let views = for_each_query(queries, |query| lookup_query(self, query, options.as_ref()))?;
+
+        deserialize_results(views)
     }
 
     /// Splits each query into the longest terms that have entries, and
     /// returns every match as an owned [`Entry`].
+    #[allow(clippy::ptr_arg)] // a slice would do, but this is the published signature
     pub fn split<Query, Options>(
         &self,
         queries: &Vec<Query>,
@@ -720,7 +749,9 @@ impl ArchivedDictionary {
         Query: AsRef<str> + Send + Sync,
         Options: AsRef<crate::split::SplitOptions> + Send + Sync,
     {
-        deserialize_results(self.split_views(queries, options)?)
+        let views = for_each_query(queries, |query| split_query(self, query, options.as_ref()))?;
+
+        deserialize_results(views)
     }
 }
 
