@@ -153,7 +153,7 @@ impl OpenDictionary {
         &self,
         options: Options,
     ) -> crate::Result<Vec<u8>> {
-        let compressed = compress(&self.bytes, &options.as_ref().compress_options)
+        let compressed = compress(self.bytes(), &options.as_ref().compress_options)
             .map_err(|e| Error::Write(e.to_string()))?;
 
         let version_bytes = VERSION.as_bytes();
@@ -237,12 +237,10 @@ impl Dictionary {
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
     pub fn build(&self) -> crate::Result<OpenDictionary> {
-        let dict = OpenDictionary {
-            signature: String::from_utf8_lossy(SIGNATURE).to_string(),
-            version: VERSION.clone(),
-            path: None,
-            bytes: self.serialize()?,
-        };
-        Ok(dict)
+        OpenDictionary::new(
+            String::from_utf8_lossy(SIGNATURE).to_string(),
+            VERSION.clone(),
+            self.serialize()?,
+        )
     }
 }

@@ -1,5 +1,5 @@
 use indexmap::IndexSet;
-use rkyv::deserialize;
+use rkyv::{deserialize, util::AlignedVec};
 
 use std::str::FromStr;
 
@@ -35,9 +35,11 @@ impl FromStr for Dictionary {
 }
 
 impl Dictionary {
-    pub(crate) fn serialize(&self) -> crate::Result<Vec<u8>> {
+    pub(crate) fn serialize(&self) -> crate::Result<AlignedVec> {
         let bytes = serialize_interned::<_, rkyv::rancor::Error>(self)?;
-        Ok(bytes.to_vec())
+        let mut aligned = AlignedVec::with_capacity(bytes.len());
+        aligned.extend_from_slice(&bytes);
+        Ok(aligned)
     }
 }
 
