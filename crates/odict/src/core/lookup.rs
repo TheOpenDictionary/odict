@@ -328,7 +328,8 @@ impl LookupOptions {
 ///
 /// # Generic Parameter
 ///
-/// * `E` - The entry type (either `&Entry` or [`EntryView`])
+/// * `E` - The entry type: `&Entry` for a [`Dictionary`], and an owned
+///   [`Entry`] for a compiled dictionary
 ///
 /// # Examples
 ///
@@ -357,7 +358,7 @@ impl LookupOptions {
 /// ```rust
 /// use odict::{OpenDictionary, LookupOptions};
 ///
-/// # fn example(results: Vec<odict::LookupResult<odict::graph::EntryView>>) {
+/// # fn example(results: Vec<odict::LookupResult<odict::schema::Entry>>) {
 /// for result in results {
 ///     match result.directed_from {
 ///         Some(original) => {
@@ -401,7 +402,7 @@ pub struct LookupResult<E> {
 /* -------------------------------------------------------------------------- */
 
 macro_rules! lookup {
-    ($tys:ident, $ret:ty) => {
+    ($tys:ident, $ret:ty, $vis:vis $lookup:ident, $split:ident) => {
         impl $tys {
             #[doc = r#"Attempt to find a single entry by term.
 
@@ -429,7 +430,7 @@ Returns Some(LookupResult) on a match, or None if not found."#]
                 path.push(query.to_string());
 
                 // Try exact match first
-                if let Some(entry) = self.resolve(query) {
+                if let Some(entry) = self.find_exact(query) {
                     let result = self.follow_entry(follow, insensitive, entry, directed_from, path);
 
                     path.pop();
@@ -583,7 +584,7 @@ Depending on the strategy, this may return zero or more results."#]
                 Ok(vec![])
             }
 
-            pub fn split<'a, Query, Options>(
+            $vis fn $split<'a, Query, Options>(
                 &'a self,
                 queries: &Vec<Query>,
                 options: Options,
@@ -619,7 +620,7 @@ let results = archived.lookup(&queries, options)?;
 # Ok(())
 # }
 ```"#]
-            pub fn lookup<'a, 'b, Query, Options>(
+            $vis fn $lookup<'a, 'b, Query, Options>(
                 &'a self,
                 queries: &'b Vec<Query>,
                 options: Options,
@@ -642,10 +643,14 @@ let results = archived.lookup(&queries, options)?;
     };
 }
 
-lookup!(Dictionary, &'a Entry);
-lookup!(ArchivedDictionary, EntryView<'a>);
+lookup!(Dictionary, &'a Entry, pub lookup, split);
+lookup!(ArchivedDictionary, EntryView<'a>, pub(crate) lookup_views, split_views);
 
 impl Dictionary {
+    fn find_exact(&self, term: &str) -> Option<&Entry> {
+        self.resolve(term)
+    }
+
     /// The term an entry redirects to. Its entry has to be looked up.
     fn redirect<'a>(
         &'a self,
@@ -656,6 +661,10 @@ impl Dictionary {
 }
 
 impl ArchivedDictionary {
+    fn find_exact(&self, term: &str) -> Option<EntryView<'_>> {
+        self.view(term)
+    }
+
     /// The term an entry redirects to, with its entry if it has one. A compiled
     /// entry links to its target, so nothing has to be looked up.
     fn redirect<'a>(
@@ -663,6 +672,76 @@ impl ArchivedDictionary {
         entry: EntryView<'a>,
     ) -> crate::Result<Option<(&'a str, Option<EntryView<'a>>)>> {
         entry.redirect()
+    }
+
+    /// Lookup multiple queries in parallel.
+    ///
+    /// Each query is processed independently with the provided options, and
+    /// every match is returned as an owned [`Entry`]. Matches come back
+    /// without a guaranteed order.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use odict::{OpenDictionary, LookupOptions, LookupStrategy};
+    /// # fn demo(dict: &odict::OpenDictionary) -> odict::Result<()> {
+    /// let archived = dict.contents()?;
+    /// let queries = vec!["hello", "world"];
+    /// let options = LookupOptions::default()
+    ///     .insensitive(true)
+    ///     .strategy(LookupStrategy::Exact);
+    ///
+    /// for result in archived.lookup(&queries, options)? {
+    ///     println!("{}", result.entry.term);
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub fn lookup<Query, Options>(
+        &self,
+        queries: &Vec<Query>,
+        options: Options,
+    ) -> crate::Result<Vec<LookupResult<Entry>>>
+    where
+        Query: AsRef<str> + Send + Sync,
+        Options: AsRef<LookupOptions> + Send + Sync,
+    {
+        deserialize_results(self.lookup_views(queries, options)?)
+    }
+
+    /// Splits each query into the longest terms that have entries, and
+    /// returns every match as an owned [`Entry`].
+    pub fn split<Query, Options>(
+        &self,
+        queries: &Vec<Query>,
+        options: Options,
+    ) -> crate::Result<Vec<LookupResult<Entry>>>
+    where
+        Query: AsRef<str> + Send + Sync,
+        Options: AsRef<crate::split::SplitOptions> + Send + Sync,
+    {
+        deserialize_results(self.split_views(queries, options)?)
+    }
+}
+
+/// Turns matches in a compiled dictionary into owned entries.
+fn deserialize_results(
+    results: Vec<LookupResult<EntryView<'_>>>,
+) -> crate::Result<Vec<LookupResult<Entry>>> {
+    let deserialize = |result: &LookupResult<EntryView<'_>>| {
+        Ok(LookupResult {
+            entry: result.entry.deserialize()?,
+            directed_from: result
+                .directed_from
+                .map(|entry| entry.deserialize())
+                .transpose()?,
+        })
+    };
+
+    // Threads only pay off when there is a batch to share between them
+    match results.len() {
+        0..=8 => results.iter().map(deserialize).collect(),
+        _ => results.par_iter().map(deserialize).collect(),
     }
 }
 

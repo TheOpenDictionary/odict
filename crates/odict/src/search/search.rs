@@ -8,7 +8,7 @@ use tantivy::{
 };
 
 use crate::{
-    graph::{ArchivedDictionary, EntryView},
+    graph::ArchivedDictionary,
     schema::{Dictionary, Entry},
 };
 
@@ -124,9 +124,9 @@ macro_rules! search {
                         // The index only stores terms. One that was built from
                         // another version of the dictionary can name a term
                         // that is no longer here.
-                        term.and_then(|term| self.resolve(term))
-                            .map(|entry| entry.to_entry())
+                        term.map(|term| self.owned_entry(term))
                             .transpose()
+                            .map(Option::flatten)
                     })
                     .collect::<crate::Result<Vec<_>>>()?
                     .into_iter()
@@ -139,19 +139,15 @@ macro_rules! search {
     };
 }
 
-trait ToEntry {
-    fn to_entry(&self) -> crate::Result<Entry>;
-}
-
-impl ToEntry for &Entry {
-    fn to_entry(&self) -> crate::Result<Entry> {
-        Ok((*self).clone())
+impl Dictionary {
+    fn owned_entry(&self, term: &str) -> crate::Result<Option<Entry>> {
+        Ok(self.resolve(term).cloned())
     }
 }
 
-impl ToEntry for EntryView<'_> {
-    fn to_entry(&self) -> crate::Result<Entry> {
-        self.deserialize()
+impl ArchivedDictionary {
+    fn owned_entry(&self, term: &str) -> crate::Result<Option<Entry>> {
+        self.resolve(term)
     }
 }
 

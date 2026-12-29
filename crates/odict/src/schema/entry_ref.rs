@@ -6,8 +6,7 @@ serializable! {
   /// The name of another term.
   ///
   /// Compiled dictionaries store how far away that term is instead of its
-  /// name. Use [`EntryView::term_at`](crate::graph::EntryView::term_at) to get
-  /// the name back.
+  /// name. Entries that are read from one get the name back.
   #[derive(Default)]
   pub struct EntryRef(
       #[rkyv(with = crate::link::AsLink)]

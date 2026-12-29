@@ -1,6 +1,6 @@
 use serde::Serialize;
 
-use crate::{graph::EntryView, schema::Entry, tokenize::Token};
+use crate::{schema::Entry, tokenize::Token};
 
 use super::EntryJSON;
 
@@ -39,34 +39,5 @@ impl From<Token<Entry>> for TokenJSON {
                 .map(|result| EntryJSON::from(result.entry))
                 .collect(),
         }
-    }
-}
-
-impl TryFrom<Token<EntryView<'_>>> for TokenJSON {
-    type Error = crate::Error;
-
-    fn try_from(token: Token<EntryView<'_>>) -> crate::Result<Self> {
-        let Token {
-            lemma,
-            language,
-            entries,
-            kind,
-            script,
-            start,
-            end,
-        } = token;
-
-        Ok(Self {
-            lemma,
-            language: language.map(|lang| lang.code().to_string()),
-            script: script.name().to_string(),
-            kind: format!("{kind:?}"),
-            start,
-            end,
-            entries: entries
-                .into_iter()
-                .map(|result| EntryJSON::try_from(result.entry))
-                .collect::<crate::Result<Vec<EntryJSON>>>()?,
-        })
     }
 }

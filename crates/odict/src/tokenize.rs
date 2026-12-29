@@ -3,7 +3,7 @@ use rayon::prelude::*;
 
 use crate::lookup::{LookupOptions, LookupResult, LookupStrategy};
 use crate::{
-    graph::{ArchivedDictionary, EntryView},
+    graph::ArchivedDictionary,
     schema::{Dictionary, Entry},
 };
 
@@ -75,6 +75,7 @@ fn is_valid_token(input: &str) -> bool {
 macro_rules! tokenize {
     ($t:ident, $r:ty) => {
         impl $t {
+            #[allow(clippy::needless_lifetimes)]
             pub fn tokenize<'a, Options>(
                 &'a self,
                 text: &str,
@@ -133,4 +134,4 @@ macro_rules! tokenize {
 }
 
 tokenize!(Dictionary, &'a Entry);
-tokenize!(ArchivedDictionary, EntryView<'a>);
+tokenize!(ArchivedDictionary, Entry);

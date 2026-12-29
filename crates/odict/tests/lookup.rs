@@ -62,7 +62,7 @@ mod lookup_tests {
 
         assert_eq!(basic.len(), 1);
         assert!(basic[0].directed_from.is_some());
-        assert_eq!(basic[0].directed_from.unwrap().term, "runners");
+        assert_eq!(basic[0].directed_from.as_ref().unwrap().term, "runners");
         assert_eq!(basic[0].entry.term, "runner");
 
         let fallback = dict
@@ -148,7 +148,7 @@ mod lookup_tests {
 
         assert_eq!(result.len(), 1);
         assert!(result[0].directed_from.is_some());
-        assert_eq!(result[0].directed_from.unwrap().term, "runners");
+        assert_eq!(result[0].directed_from.as_ref().unwrap().term, "runners");
         assert_eq!(result[0].entry.term, "runner");
     }
 }

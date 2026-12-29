@@ -17,7 +17,6 @@ use rkyv::{
 use crate::{
     intern::{Interner, InterningAdapter},
     link::{InvalidLink, LinkingAdapter, Resolving},
-    preview::PreviewOptions,
     schema::{ArchivedEntry, ArchivedEntryRef, Dictionary, Entry, EntrySet, FormKind, ID},
     terms::Terms,
     Error, Result,
@@ -68,9 +67,13 @@ pub type ArchivedDictionary = ArchivedCompiled<'static>;
 /// links to, only how far away they are, which its dictionary can turn into
 /// names. This pairs the two. Use [`EntryView::deserialize`] to get a complete
 /// [`Entry`].
+///
+/// This is private to the crate: everything public returns an [`Entry`]. Code
+/// in the crate that only needs a term, a rank or a link reads them from here,
+/// without deserializing the entry.
 #[derive(Clone, Copy)]
-pub struct EntryView<'a> {
-    pub term: &'a str,
+pub(crate) struct EntryView<'a> {
+    pub(crate) term: &'a str,
     dictionary: &'a ArchivedDictionary,
     /// Where the entry's term is among the dictionary's terms.
     node: usize,
@@ -88,7 +91,7 @@ impl std::fmt::Debug for EntryView<'_> {
 
 impl<'a> EntryView<'a> {
     /// The name of the term that one of this entry's links points to.
-    pub fn term_at(&self, link: &ArchivedEntryRef) -> Result<&'a str> {
+    pub(crate) fn term_at(&self, link: &ArchivedEntryRef) -> Result<&'a str> {
         self.target(link)
             .and_then(|node| self.dictionary.terms.get(node))
             .ok_or_else(invalid_link)
@@ -96,7 +99,7 @@ impl<'a> EntryView<'a> {
 
     /// Follows one of this entry's links to its entry, without looking the
     /// term up. Returns `None` if the link points to a stub.
-    pub fn entry_at(&self, link: &ArchivedEntryRef) -> Option<EntryView<'a>> {
+    pub(crate) fn entry_at(&self, link: &ArchivedEntryRef) -> Option<EntryView<'a>> {
         self.dictionary.entry_at_node(self.target(link)?)
     }
 
@@ -109,20 +112,12 @@ impl<'a> EntryView<'a> {
             .checked_add_signed(isize::try_from(distance).ok()?)
     }
 
-    pub fn rank(&self) -> Option<u32> {
+    pub(crate) fn rank(&self) -> Option<u32> {
         self.entry.rank.as_ref().map(|rank| rank.to_native())
     }
 
-    /// The term this entry redirects to, if any.
-    pub fn see_also(&self) -> Result<Option<&'a str>> {
-        self.entry
-            .see_also
-            .as_ref()
-            .map(|link| self.term_at(link))
-            .transpose()
-    }
-
-    pub fn preview(&self, options: PreviewOptions) -> String {
+    #[cfg(feature = "search")]
+    pub(crate) fn preview(&self, options: crate::preview::PreviewOptions) -> String {
         self.entry.preview(options)
     }
 
@@ -139,7 +134,7 @@ impl<'a> EntryView<'a> {
         Ok((!term.is_empty()).then(|| (term, self.entry_at(link))))
     }
 
-    pub fn deserialize(&self) -> Result<Entry> {
+    pub(crate) fn deserialize(&self) -> Result<Entry> {
         deserialize_using::<Entry, _, rkyv::rancor::Error>(self.entry, &mut Names(*self))
             .map_err(|e| Error::Deserialize(e.to_string()))
     }
@@ -255,8 +250,17 @@ fn invalid_link() -> Error {
 }
 
 impl ArchivedDictionary {
-    /// Iterates over every entry, in source order.
-    pub fn iter_entries(&self) -> impl Iterator<Item = EntryView<'_>> {
+    /// Iterates over every entry, in term order, deserializing each one as it
+    /// is reached.
+    ///
+    /// To read only the terms, use [`lexicon`](Self::lexicon), which doesn't
+    /// deserialize anything.
+    pub fn entries(&self) -> impl Iterator<Item = Result<Entry>> + '_ {
+        self.iter_entries().map(|entry| entry.deserialize())
+    }
+
+    /// Iterates over every entry, in term order, without deserializing them.
+    pub(crate) fn iter_entries(&self) -> impl Iterator<Item = EntryView<'_>> {
         let nodes = self.terms.iter().zip(self.nodes.iter()).enumerate();
         nodes.filter_map(move |(node, (term, entry))| {
             Some(EntryView {
@@ -274,9 +278,23 @@ impl ArchivedDictionary {
 
     /// Gets the entry for a term. Stubs have none.
     ///
+    /// Returns an error if the entry can't be deserialized, which only happens
+    /// when the file is damaged.
+    ///
     /// For case-insensitive matching and redirects, see the
     /// [`lookup`](crate::core::lookup) module.
-    pub fn resolve(&self, term: &str) -> Option<EntryView<'_>> {
+    pub fn resolve(&self, term: &str) -> Result<Option<Entry>> {
+        self.view(term).map(|entry| entry.deserialize()).transpose()
+    }
+
+    /// Whether a term has an entry. Unlike [`resolve`](Self::resolve), this
+    /// doesn't deserialize it.
+    pub fn contains(&self, term: &str) -> bool {
+        self.view(term).is_some()
+    }
+
+    /// Gets the entry for a term, without deserializing it.
+    pub(crate) fn view(&self, term: &str) -> Option<EntryView<'_>> {
         self.entry_at_node(self.position(term)?)
     }
 
@@ -404,7 +422,9 @@ mod tests {
         );
         assert_eq!(dictionary.entry_count(), 3);
         assert_eq!(dictionary.lexicon(), ["ran", "run", "sprint"]);
-        assert!(dictionary.resolve("running").is_none());
+        assert!(dictionary.view("running").is_none());
+        assert!(!dictionary.contains("running"));
+        assert!(dictionary.contains("run"));
     }
 
     #[test]
@@ -418,13 +438,13 @@ mod tests {
         );
         let dictionary = compiled.contents().unwrap();
 
-        let sprint = dictionary.resolve("sprint").unwrap();
+        let sprint = dictionary.view("sprint").unwrap();
         let link = sprint.entry.see_also.as_ref().unwrap();
         assert_eq!(link.distance(), -1);
         assert_eq!(sprint.entry_at(link).unwrap().term, "run");
 
         // A stub has a name, but no entry to follow the link to.
-        let lost = dictionary.resolve("lost").unwrap();
+        let lost = dictionary.view("lost").unwrap();
         let link = lost.entry.see_also.as_ref().unwrap();
         assert_eq!(lost.term_at(link).unwrap(), "missing");
         assert!(lost.entry_at(link).is_none());

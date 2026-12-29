@@ -44,7 +44,7 @@
 //! let dict = OpenDictionary::from_path("dictionary.odict")?;
 //! let archived = dict.contents()?;
 //!
-//! if let Some(entry) = archived.resolve("world") {
+//! if let Some(entry) = archived.resolve("world")? {
 //!     println!("Found archived entry: {}", entry.term);
 //! }
 //! # Ok::<(), Box<dyn std::error::Error>>(())

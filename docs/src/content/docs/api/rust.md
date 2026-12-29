@@ -91,7 +91,7 @@ fn main() -> odict::Result<()> {
 | `OpenDictionary`            | A compiled dictionary loaded from disk or bytes  |
 | `ToDictionary`              | Trait for converting XML strings to `Dictionary` |
 | `Dictionary`                | The deserialized dictionary schema type          |
-| `graph::EntryView`          | A view of an entry in a compiled dictionary      |
+| `schema::Entry`             | An entry, as lookups and searches return it      |
 | `CompilerOptions`           | Options for compiling (compression settings)     |
 | `lookup::LookupOptions`     | Options for exact-match lookups                  |
 | `search::SearchOptions`     | Options for full-text search                     |

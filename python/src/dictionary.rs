@@ -170,12 +170,7 @@ impl OpenDictionary {
             .lookup(&queries, odict::lookup::LookupOptions::from(options))
             .map_err(cast_error)?;
 
-        let mapped = results
-            .iter()
-            .map(|result| LookupResult::from_archive(result))
-            .collect::<Result<Vec<LookupResult>, _>>()?;
-
-        Ok(mapped)
+        Ok(results.into_iter().map(LookupResult::from).collect())
     }
 
     #[pyo3(signature = (query, min_length=None, follow=None, insensitive=None))]
@@ -205,12 +200,7 @@ impl OpenDictionary {
             .split(&queries, odict::split::SplitOptions::from(options))
             .map_err(cast_error)?;
 
-        let mapped = results
-            .iter()
-            .map(|result| LookupResult::from_archive(result))
-            .collect::<Result<Vec<LookupResult>, _>>()?;
-
-        Ok(mapped)
+        Ok(results.into_iter().map(LookupResult::from).collect())
     }
 
     /// Returns all terms defined in the dictionary, sorted alphabetically.
@@ -294,18 +284,8 @@ impl OpenDictionary {
         for token in tokens {
             let mut entries = Vec::new();
 
-            for result in &token.entries {
-                let entry: Entry = result.entry.deserialize().map_err(cast_error)?.into();
-
-                let directed_from = match result.directed_from {
-                    Some(entry) => Some(entry.deserialize().map_err(cast_error)?.into()),
-                    None => None,
-                };
-
-                entries.push(LookupResult {
-                    entry,
-                    directed_from,
-                });
+            for result in token.entries {
+                entries.push(LookupResult::from(result));
             }
 
             mapped_tokens.push(Token {

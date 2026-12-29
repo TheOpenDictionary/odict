@@ -78,14 +78,7 @@ fn lookups_on_compiled_dictionaries_match_the_source() {
             let actual = compiled.lookup(&vec![query], &options).map(|results| {
                 results
                     .into_iter()
-                    .map(|result| {
-                        (
-                            result.entry.deserialize().unwrap(),
-                            result
-                                .directed_from
-                                .map(|entry| entry.deserialize().unwrap()),
-                        )
-                    })
+                    .map(|result| (result.entry, result.directed_from))
                     .collect::<Vec<_>>()
             });
 
@@ -108,12 +101,21 @@ fn entries_exclude_terms_that_are_only_referenced() {
         dictionary.lexicon(),
         ["cycle-a", "cycle-b", "dash", "lost", "run", "sprint"]
     );
-    assert!(dictionary.resolve("missing").is_none());
-    assert!(dictionary.resolve("ran").is_none());
-    assert_eq!(
-        dictionary.resolve("lost").unwrap().see_also().unwrap(),
-        Some("missing")
-    );
+    assert!(dictionary.resolve("missing").unwrap().is_none());
+    assert!(dictionary.resolve("ran").unwrap().is_none());
+    assert!(!dictionary.contains("ran"));
+    assert!(dictionary.contains("lost"));
+
+    let lost = dictionary.resolve("lost").unwrap().unwrap();
+    assert_eq!(lost.term, "lost");
+    assert_eq!(lost.see_also.as_deref(), Some("missing"));
+
+    let entries = dictionary
+        .entries()
+        .collect::<odict::Result<Vec<_>>>()
+        .unwrap();
+    assert_eq!(entries.len(), 6);
+    assert_eq!(entries[3], lost);
 }
 
 #[test]
