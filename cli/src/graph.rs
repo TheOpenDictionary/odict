@@ -91,9 +91,8 @@ struct Tree<'a> {
     kind: TreeKind,
     /// Every term that has children, in order of first appearance.
     parents: Vec<&'a str>,
+    /// Each child comes with a detail to print beside it, if it has one.
     children: HashMap<&'a str, Vec<(&'a str, Option<String>)>>,
-    /// Where each edge is in its parent's children.
-    edges: HashMap<(&'a str, &'a str), usize>,
     has_parent: HashSet<&'a str>,
 }
 
@@ -103,7 +102,6 @@ impl<'a> Tree<'a> {
             kind,
             parents: Vec::new(),
             children: HashMap::new(),
-            edges: HashMap::new(),
             has_parent: HashSet::new(),
         }
     }
@@ -116,16 +114,20 @@ impl<'a> Tree<'a> {
             self.parents.push(parent);
             Vec::new()
         });
-        if let Some(&index) = self.edges.get(&(parent, child)) {
-            let existing = &mut children[index].1;
-            if existing.is_none() {
-                *existing = detail;
+
+        // A term can be related to the same term twice, as a form and as a
+        // lemma. It is shown once, with the detail of whichever has one.
+        match children.iter_mut().find(|(existing, _)| *existing == child) {
+            Some((_, existing_detail)) => {
+                if existing_detail.is_none() {
+                    *existing_detail = detail;
+                }
             }
-            return;
+            None => {
+                children.push((child, detail));
+                self.has_parent.insert(child);
+            }
         }
-        self.edges.insert((parent, child), children.len());
-        children.push((child, detail));
-        self.has_parent.insert(child);
     }
 
     /// The lines of the tree. Terms without a parent come first, followed by
