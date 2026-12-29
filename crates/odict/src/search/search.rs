@@ -8,7 +8,7 @@ use tantivy::{
 };
 
 use crate::{
-    graph::ArchivedDictionary,
+    archive::ArchivedDictionary,
     schema::{Dictionary, Entry},
 };
 

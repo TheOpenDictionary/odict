@@ -7,7 +7,7 @@ use std::{
 use tantivy::{doc, tokenizer::TextAnalyzer, Index};
 
 use crate::{
-    config::DEFAULT_CONFIG_DIR, graph::ArchivedDictionary, preview::PreviewOptions,
+    archive::ArchivedDictionary, config::DEFAULT_CONFIG_DIR, preview::PreviewOptions,
     schema::Dictionary,
 };
 

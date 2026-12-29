@@ -44,7 +44,7 @@ serializable! {
     // links start from. A compiled dictionary keeps the term in its list of
     // terms and not in the entry.
     #[serde(rename = "@term")]
-    #[rkyv(with = crate::link::Headword)]
+    #[rkyv(with = crate::archive::links::Headword)]
     pub term: String,
 
     #[serde(rename = "@see")]

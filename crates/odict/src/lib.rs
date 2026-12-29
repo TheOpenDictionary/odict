@@ -19,15 +19,14 @@ mod md;
 #[cfg(feature = "tokenize-latin")]
 pub mod tokenize;
 
+pub mod archive;
 mod compress;
 mod core;
 mod error;
 mod ext;
 mod intern;
-mod link;
 mod load;
 mod odict;
-mod terms;
 
 pub mod format;
 pub mod fs;

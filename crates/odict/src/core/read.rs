@@ -65,10 +65,10 @@ use rkyv::util::AlignedVec;
 
 use super::consts::{SIGNATURE, VERSION};
 use crate::{
+    archive,
     compress::decompress,
     error::Error,
     fs::{self},
-    graph,
     schema::Dictionary,
     version::SemanticVersion,
     OpenDictionary,
@@ -272,7 +272,7 @@ impl OpenDictionary {
         let version = read_version(&mut reader)?;
         let content = read_content(&mut reader)?;
 
-        graph::check_header(&content)?;
+        archive::check_header(&content)?;
 
         Ok(Self {
             signature: signature.clone(),

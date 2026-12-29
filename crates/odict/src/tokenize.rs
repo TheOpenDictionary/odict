@@ -3,7 +3,7 @@ use rayon::prelude::*;
 
 use crate::lookup::{LookupOptions, LookupResult, LookupStrategy};
 use crate::{
-    graph::ArchivedDictionary,
+    archive::ArchivedDictionary,
     schema::{Dictionary, Entry},
 };
 

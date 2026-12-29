@@ -101,7 +101,7 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 use crate::{
-    graph::{ArchivedDictionary, LocatedEntry},
+    archive::{ArchivedDictionary, LocatedEntry},
     schema::{Dictionary, Entry},
 };
 

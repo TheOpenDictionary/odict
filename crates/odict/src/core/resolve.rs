@@ -39,7 +39,7 @@
 //! ## Working with Compiled Dictionaries
 //!
 //! A compiled dictionary finds the term with a binary search and returns an
-//! owned entry. See [`ArchivedDictionary::resolve`](crate::graph::ArchivedDictionary::resolve).
+//! owned entry. See [`ArchivedDictionary::resolve`](crate::archive::ArchivedDictionary::resolve).
 //!
 //! ```rust
 //! use odict::OpenDictionary;

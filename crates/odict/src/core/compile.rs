@@ -40,9 +40,9 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
+use crate::archive;
 use crate::compress::{compress, CompressOptions};
 use crate::error::Error;
-use crate::graph;
 use crate::schema::Dictionary;
 use crate::OpenDictionary;
 
@@ -248,7 +248,7 @@ impl Dictionary {
             signature: String::from_utf8_lossy(SIGNATURE).to_string(),
             version: VERSION.clone(),
             path: None,
-            content: graph::serialize(self)?,
+            content: archive::serialize(self)?,
         };
         Ok(dict)
     }

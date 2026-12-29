@@ -9,7 +9,7 @@ serializable! {
   /// name. Entries that are read from one get the name back.
   #[derive(Default)]
   pub struct EntryRef(
-      #[rkyv(with = crate::link::AsLink)]
+      #[rkyv(with = crate::archive::links::AsLink)]
       pub String
   );
 }

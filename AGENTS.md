@@ -89,7 +89,7 @@ The CLI enables: `sql`, `search`, `http`, `alias`, `html`, `tokenize`.
 
 ### Data Flow
 
-XML source (.odxml) → `quick-xml` parser → internal AST → term graph (`graph.rs`) → `rkyv` serialization → Brotli compression → .odict binary
+XML source (.odxml) → `quick-xml` parser → internal AST → sorted terms and entries (`archive/`) → `rkyv` serialization → Brotli compression → .odict binary
 
 Lookup: .odict binary → Brotli decompression → `rkyv` zero-copy access → results
 
