@@ -84,6 +84,38 @@ fn main() -> odict::Result<()> {
 }
 ```
 
+## Reading entries without copying them
+
+`lookup`, `split`, `resolve` and `entries` return owned `Entry` values. Building one copies the entry out of the file, which is the largest part of a lookup's cost. When you only need to inspect, filter or count matches, the `view` methods read entries in place instead:
+
+```rust
+let contents = file.contents()?;
+
+// One term, a lookup with options, or every entry
+let run = contents.view("run");
+let results = contents.lookup_views(&vec!["ran"], LookupOptions::default().follow(true))?;
+let all = contents.views();
+
+for result in results {
+    let view = result.entry;
+
+    // The entry as it is stored: definitions, examples and so on
+    let senses = view.entry().etymologies.iter().flat_map(|ety| ety.senses.iter());
+
+    for sense in senses {
+        // `see`, `lemma` and form terms are stored as links to other terms
+        if let Some(lemma) = sense.lemma.as_ref() {
+            println!("{} is a form of {}", view.term(), view.term_at(lemma)?);
+        }
+    }
+
+    // The owned entry, when you want to keep it
+    let entry = view.deserialize()?;
+}
+```
+
+An `EntryView` borrows from the dictionary, so it can't outlive the `OpenDictionary` it came from.
+
 ## Key traits and types
 
 | Type                        | Description                                      |
@@ -92,6 +124,7 @@ fn main() -> odict::Result<()> {
 | `ToDictionary`              | Trait for converting XML strings to `Dictionary` |
 | `Dictionary`                | The deserialized dictionary schema type          |
 | `schema::Entry`             | An entry, as lookups and searches return it      |
+| `graph::EntryView`          | An entry read in place, from the `view` methods  |
 | `CompilerOptions`           | Options for compiling (compression settings)     |
 | `lookup::LookupOptions`     | Options for exact-match lookups                  |
 | `search::SearchOptions`     | Options for full-text search                     |

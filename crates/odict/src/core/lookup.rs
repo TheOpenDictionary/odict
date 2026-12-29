@@ -732,9 +732,41 @@ impl ArchivedDictionary {
         Query: AsRef<str> + Send + Sync,
         Options: AsRef<LookupOptions> + Send + Sync,
     {
-        let views = for_each_query(queries, |query| lookup_query(self, query, options.as_ref()))?;
+        deserialize_results(self.lookup_views(queries, options)?)
+    }
 
-        deserialize_results(views)
+    /// Like [`lookup`](Self::lookup), but returns each match as an
+    /// [`EntryView`] that reads the entry in place.
+    ///
+    /// Nothing is copied, so this is several times faster than `lookup` when
+    /// the matches are only inspected, filtered or counted. Call
+    /// [`EntryView::deserialize`] on the ones you want to keep.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use odict::LookupOptions;
+    /// # fn demo(dict: &odict::OpenDictionary) -> odict::Result<()> {
+    /// let archived = dict.contents()?;
+    ///
+    /// for result in archived.lookup_views(&vec!["run"], LookupOptions::default())? {
+    ///     let view = result.entry;
+    ///     println!("{} has {} etymologies", view.term(), view.entry().etymologies.len());
+    /// }
+    /// # Ok(())
+    /// # }
+    /// ```
+    #[allow(clippy::ptr_arg)] // the same signature as `lookup`
+    pub fn lookup_views<Query, Options>(
+        &self,
+        queries: &Vec<Query>,
+        options: Options,
+    ) -> crate::Result<Vec<LookupResult<EntryView<'_>>>>
+    where
+        Query: AsRef<str> + Send + Sync,
+        Options: AsRef<LookupOptions> + Send + Sync,
+    {
+        for_each_query(queries, |query| lookup_query(self, query, options.as_ref()))
     }
 
     /// Splits each query into the longest terms that have entries, and
@@ -749,9 +781,22 @@ impl ArchivedDictionary {
         Query: AsRef<str> + Send + Sync,
         Options: AsRef<crate::split::SplitOptions> + Send + Sync,
     {
-        let views = for_each_query(queries, |query| split_query(self, query, options.as_ref()))?;
+        deserialize_results(self.split_views(queries, options)?)
+    }
 
-        deserialize_results(views)
+    /// Like [`split`](Self::split), but returns each match as an
+    /// [`EntryView`] that reads the entry in place.
+    #[allow(clippy::ptr_arg)] // the same signature as `split`
+    pub fn split_views<Query, Options>(
+        &self,
+        queries: &Vec<Query>,
+        options: Options,
+    ) -> crate::Result<Vec<LookupResult<EntryView<'_>>>>
+    where
+        Query: AsRef<str> + Send + Sync,
+        Options: AsRef<crate::split::SplitOptions> + Send + Sync,
+    {
+        for_each_query(queries, |query| split_query(self, query, options.as_ref()))
     }
 }
 

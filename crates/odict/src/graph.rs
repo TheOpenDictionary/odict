@@ -17,7 +17,7 @@
 //! - **Link**: a `see`, `lemma` or form. It is stored as a distance: the
 //!   position of the term it names, minus the position of the entry that
 //!   holds it. See `link.rs` for how that is written and read.
-//! - **View** (`EntryView`): a stored entry together with its position and
+//! - **View** ([`EntryView`]): a stored entry together with its position and
 //!   its dictionary, which is what it takes to turn distances back into names.
 
 use rkyv::{
@@ -82,18 +82,28 @@ pub struct Compiled<'a> {
 /// A compiled dictionary, as it is stored.
 pub type ArchivedDictionary = ArchivedCompiled<'static>;
 
-/// An entry in a compiled dictionary.
+/// An entry in a compiled dictionary, read in place.
+///
+/// Getting one copies nothing, which makes it the fastest way to read a
+/// compiled dictionary. [`ArchivedDictionary::view`],
+/// [`ArchivedDictionary::views`], [`ArchivedDictionary::lookup_views`] and
+/// [`ArchivedDictionary::split_views`] return them. The methods without
+/// `view` in their names return a complete, owned [`Entry`] instead, which is
+/// simpler to work with and is what most code should use.
 ///
 /// A stored entry doesn't hold its own term or the names of the terms it
 /// links to, only how far away they are, which its dictionary can turn into
-/// names. This pairs the two. Use [`EntryView::deserialize`] to get a complete
-/// [`Entry`].
+/// names. A view pairs the stored entry with its dictionary:
 ///
-/// This is private to the crate: everything public returns an [`Entry`]. Code
-/// in the crate that only needs a term, a rank or a link reads them from here,
-/// without deserializing the entry.
+/// - [`term`](Self::term) is the entry's own term.
+/// - [`entry`](Self::entry) is the stored entry. Its definitions, examples
+///   and so on can be read from it directly.
+/// - [`term_at`](Self::term_at) and [`entry_at`](Self::entry_at) follow a
+///   `see`, a `lemma` or a form's term, which are stored as links.
+/// - [`deserialize`](Self::deserialize) builds the owned [`Entry`], with
+///   every name filled in.
 #[derive(Clone, Copy)]
-pub(crate) struct EntryView<'a> {
+pub struct EntryView<'a> {
     pub(crate) term: &'a str,
     dictionary: &'a ArchivedDictionary,
     /// Where the entry's term is among the dictionary's terms.
@@ -111,15 +121,32 @@ impl std::fmt::Debug for EntryView<'_> {
 }
 
 impl<'a> EntryView<'a> {
+    /// The entry's term.
+    pub fn term(&self) -> &'a str {
+        self.term
+    }
+
+    /// The entry as it is stored.
+    ///
+    /// Its `term` is empty, and its `see_also`, each sense's `lemma` and
+    /// each form's `term` are links, not names: use [`term`](Self::term) and
+    /// [`term_at`](Self::term_at) for those. Everything else reads as it is.
+    pub fn entry(&self) -> &'a ArchivedEntry {
+        self.entry
+    }
+
     /// The name of the term that one of this entry's links points to.
-    pub(crate) fn term_at(&self, link: &ArchivedEntryRef) -> Result<&'a str> {
+    ///
+    /// The link has to come from this entry. Returns an error if it points
+    /// outside the dictionary, which only happens when the file is damaged.
+    pub fn term_at(&self, link: &ArchivedEntryRef) -> Result<&'a str> {
         self.term_at_distance(link.distance())
             .ok_or_else(invalid_link)
     }
 
     /// Follows one of this entry's links to its entry, without looking the
-    /// term up. Returns `None` if the link points to a stub.
-    pub(crate) fn entry_at(&self, link: &ArchivedEntryRef) -> Option<EntryView<'a>> {
+    /// term up. Returns `None` if the term it points to has no entry.
+    pub fn entry_at(&self, link: &ArchivedEntryRef) -> Option<EntryView<'a>> {
         self.dictionary
             .entry_at_position(self.target(link.distance())?)
     }
@@ -136,7 +163,8 @@ impl<'a> EntryView<'a> {
         self.dictionary.terms.get(self.target(distance)?)
     }
 
-    pub(crate) fn rank(&self) -> Option<u32> {
+    /// The entry's rank, if it has one.
+    pub fn rank(&self) -> Option<u32> {
         self.entry.rank.as_ref().map(|rank| rank.to_native())
     }
 
@@ -158,7 +186,8 @@ impl<'a> EntryView<'a> {
         Ok((!term.is_empty()).then(|| (term, self.entry_at(link))))
     }
 
-    pub(crate) fn deserialize(&self) -> Result<Entry> {
+    /// Builds the complete, owned entry.
+    pub fn deserialize(&self) -> Result<Entry> {
         deserialize_using::<Entry, _, rkyv::rancor::Error>(self.entry, &mut Names(*self))
             .map_err(|e| Error::Deserialize(e.to_string()))
     }
@@ -306,6 +335,10 @@ impl ArchivedDictionary {
     }
 
     /// Iterates over every entry, in term order, without deserializing them.
+    pub fn views(&self) -> impl Iterator<Item = EntryView<'_>> {
+        self.iter_entries()
+    }
+
     pub(crate) fn iter_entries(&self) -> impl Iterator<Item = EntryView<'_>> {
         let slots = self.terms.iter().zip(self.entries.iter()).enumerate();
         slots.filter_map(move |(position, (term, entry))| {
@@ -339,8 +372,9 @@ impl ArchivedDictionary {
         self.view(term).is_some()
     }
 
-    /// Gets the entry for a term, without deserializing it.
-    pub(crate) fn view(&self, term: &str) -> Option<EntryView<'_>> {
+    /// Gets the entry for a term, without deserializing it. Terms that have
+    /// no entry give `None`.
+    pub fn view(&self, term: &str) -> Option<EntryView<'_>> {
         self.entry_at_position(self.terms.position(term)?)
     }
 
