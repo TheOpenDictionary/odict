@@ -61,6 +61,7 @@ use std::{
 };
 
 use byteorder::{LittleEndian, ReadBytesExt};
+use rkyv::util::AlignedVec;
 
 use super::consts::{SIGNATURE, VERSION};
 use crate::{
@@ -165,7 +166,7 @@ where
 /// # Errors
 ///
 /// Returns an error if decompression fails or if the content is corrupted.
-fn read_content<T>(reader: &mut Cursor<T>) -> crate::Result<Vec<u8>>
+fn read_content<T>(reader: &mut Cursor<T>) -> crate::Result<AlignedVec>
 where
     T: AsRef<[u8]>,
 {
@@ -269,12 +270,7 @@ impl OpenDictionary {
         let version = read_version(&mut reader)?;
         let content = read_content(&mut reader)?;
 
-        Ok(Self {
-            signature: signature.clone(),
-            version: version.clone(),
-            path: None,
-            bytes: content,
-        })
+        Self::new(signature, version, content)
     }
 
     /// Load a compiled dictionary from a binary file.
