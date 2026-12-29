@@ -64,10 +64,14 @@ impl Dictionary {
     /// main_dict.merge_multi(vec![&dict2, &dict3]);
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
-    pub fn merge_multi(&mut self, dictionaries: Vec<&Dictionary>) {
-        for src in dictionaries {
-            self.merge(src);
-        }
+    ///
+    /// Returns the terms of the entries that were left out, as
+    /// [`merge`](Self::merge) does.
+    pub fn merge_multi(&mut self, dictionaries: Vec<&Dictionary>) -> Vec<String> {
+        dictionaries
+            .into_iter()
+            .flat_map(|src| self.merge(src))
+            .collect()
     }
 
     /// Merge another dictionary into this dictionary.
@@ -75,6 +79,12 @@ impl Dictionary {
     /// This method adds every entry from the source dictionary whose term this
     /// dictionary doesn't have yet. When both have an entry for a term, this
     /// dictionary's entry is kept, because a term can only have one entry.
+    ///
+    /// # Returns
+    ///
+    /// The terms of the source entries that were left out although they differ
+    /// from the entry that was kept, so that callers can report what was
+    /// lost. Entries that are the same in both dictionaries are not listed.
     ///
     /// # Arguments
     ///
@@ -99,11 +109,19 @@ impl Dictionary {
     ///
     /// The merge operation has O(n) complexity where n is the number of entries
     /// in the source dictionary. Each entry is checked for existence before insertion.
-    pub fn merge(&mut self, dictionary: &Dictionary) {
+    pub fn merge(&mut self, dictionary: &Dictionary) -> Vec<String> {
+        let mut skipped = Vec::new();
+
         for entry in dictionary.entries.iter() {
-            if !self.entries.contains(entry.term.as_str()) {
-                self.entries.insert(entry.clone());
+            match self.entries.get(entry.term.as_str()) {
+                None => {
+                    self.entries.insert(entry.clone());
+                }
+                Some(kept) if kept != entry => skipped.push(entry.term.clone()),
+                Some(_) => {}
             }
         }
+
+        skipped
     }
 }
