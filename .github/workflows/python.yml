@@ -2,6 +2,9 @@ name: Python
 
 env:
   AWS_LC_SYS_NO_JITTER_ENTROPY: "1"
+  # CI only installs the tools that each job needs. With the lockfile on, mise also
+  # resolves the others, and fails if one has no build for the runner's platform.
+  MISE_LOCKFILE: "false"
 
 on:
   workflow_dispatch:

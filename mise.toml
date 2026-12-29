@@ -12,8 +12,7 @@ postinstall = "hk install --mise"
 "cargo:cargo-edit" = "latest"
 "cargo:cargo-insta" = "1.42.2"
 "cargo:cargo-nextest" = "0.9.92"
-# hk has no Intel macOS build, so mise must not try to resolve it there.
-hk = { version = "latest", os = ["linux", "windows", "macos/arm64"] }
+hk = "latest"
 "npm:astro" = "latest"
 "npm:oxfmt" = "latest"
 "npm:oxlint" = "latest"
