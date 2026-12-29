@@ -35,7 +35,7 @@ impl Entry {
     }
 
     /// The same references as [`Entry::references`], in the same order, with
-    /// their kind. `EntryView::links` in [`crate::graph`] is the same walk
+    /// their kind. `LocatedEntry::links` in [`crate::graph`] is the same walk
     /// over a compiled entry.
     fn relationships(&self) -> Vec<TermRelationship<'_>> {
         let source = self.term.as_str();

@@ -17,8 +17,9 @@
 //! - **Link**: a `see`, `lemma` or form. It is stored as a distance: the
 //!   position of the term it names, minus the position of the entry that
 //!   holds it. See `link.rs` for how that is written and read.
-//! - **View** (`EntryView`): a stored entry together with its position and
-//!   its dictionary, which is what it takes to turn distances back into names.
+//! - **Located entry** (`LocatedEntry`): a stored entry together with its
+//!   position and its dictionary, which is what it takes to turn distances
+//!   back into names.
 
 use rkyv::{
     api::{deserialize_using, serialize_using},
@@ -82,18 +83,18 @@ pub struct Compiled<'a> {
 /// A compiled dictionary, as it is stored.
 pub type ArchivedDictionary = ArchivedCompiled<'static>;
 
-/// An entry in a compiled dictionary.
+/// An entry in a compiled dictionary, together with where it is.
 ///
 /// A stored entry doesn't hold its own term or the names of the terms it
 /// links to, only how far away they are, which its dictionary can turn into
-/// names. This pairs the two. Use [`EntryView::deserialize`] to get a complete
+/// names. This pairs the two. Use [`LocatedEntry::deserialize`] to get a complete
 /// [`Entry`].
 ///
 /// This is private to the crate: everything public returns an [`Entry`]. Code
 /// in the crate that only needs a term, a rank or a link reads them from here,
 /// without deserializing the entry.
 #[derive(Clone, Copy)]
-pub(crate) struct EntryView<'a> {
+pub(crate) struct LocatedEntry<'a> {
     pub(crate) term: &'a str,
     dictionary: &'a ArchivedDictionary,
     /// Where the entry's term is among the dictionary's terms.
@@ -101,16 +102,16 @@ pub(crate) struct EntryView<'a> {
     entry: &'a ArchivedEntry,
 }
 
-impl std::fmt::Debug for EntryView<'_> {
+impl std::fmt::Debug for LocatedEntry<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("EntryView")
+        f.debug_struct("LocatedEntry")
             .field("term", &self.term)
             .field("entry", &self.entry)
             .finish_non_exhaustive()
     }
 }
 
-impl<'a> EntryView<'a> {
+impl<'a> LocatedEntry<'a> {
     /// The name of the term that one of this entry's links points to.
     pub(crate) fn term_at(&self, link: &ArchivedEntryRef) -> Result<&'a str> {
         self.term_at_distance(link.distance())
@@ -119,7 +120,7 @@ impl<'a> EntryView<'a> {
 
     /// Follows one of this entry's links to its entry, without looking the
     /// term up. Returns `None` if the link points to a stub.
-    pub(crate) fn entry_at(&self, link: &ArchivedEntryRef) -> Option<EntryView<'a>> {
+    pub(crate) fn entry_at(&self, link: &ArchivedEntryRef) -> Option<LocatedEntry<'a>> {
         self.dictionary
             .entry_at_position(self.target(link.distance())?)
     }
@@ -147,7 +148,7 @@ impl<'a> EntryView<'a> {
 
     /// The term to continue with when following redirects, and its entry if
     /// it has one.
-    pub(crate) fn redirect(&self) -> Result<Option<(&'a str, Option<EntryView<'a>>)>> {
+    pub(crate) fn redirect(&self) -> Result<Option<(&'a str, Option<LocatedEntry<'a>>)>> {
         let Some(link) = self.entry.see_also.as_ref() else {
             return Ok(None);
         };
@@ -210,7 +211,7 @@ impl StoredLink<'_> {
 }
 
 /// Gives an entry its names back when it is deserialized.
-struct Names<'a>(EntryView<'a>);
+struct Names<'a>(LocatedEntry<'a>);
 
 impl<E: Source> Resolving<E> for Names<'_> {
     fn headword(&self) -> std::result::Result<&str, E> {
@@ -306,10 +307,10 @@ impl ArchivedDictionary {
     }
 
     /// Iterates over every entry, in term order, without deserializing them.
-    pub(crate) fn iter_entries(&self) -> impl Iterator<Item = EntryView<'_>> {
+    pub(crate) fn iter_entries(&self) -> impl Iterator<Item = LocatedEntry<'_>> {
         let slots = self.terms.iter().zip(self.entries.iter()).enumerate();
         slots.filter_map(move |(position, (term, entry))| {
-            Some(EntryView {
+            Some(LocatedEntry {
                 term,
                 dictionary: self,
                 position,
@@ -330,23 +331,25 @@ impl ArchivedDictionary {
     /// For case-insensitive matching and redirects, see the
     /// [`lookup`](crate::core::lookup) module.
     pub fn resolve(&self, term: &str) -> Result<Option<Entry>> {
-        self.view(term).map(|entry| entry.deserialize()).transpose()
+        self.locate(term)
+            .map(|entry| entry.deserialize())
+            .transpose()
     }
 
     /// Whether a term has an entry. Unlike [`resolve`](Self::resolve), this
     /// doesn't deserialize it.
     pub fn contains(&self, term: &str) -> bool {
-        self.view(term).is_some()
+        self.locate(term).is_some()
     }
 
     /// Gets the entry for a term, without deserializing it.
-    pub(crate) fn view(&self, term: &str) -> Option<EntryView<'_>> {
+    pub(crate) fn locate(&self, term: &str) -> Option<LocatedEntry<'_>> {
         self.entry_at_position(self.terms.position(term)?)
     }
 
-    fn entry_at_position(&self, position: usize) -> Option<EntryView<'_>> {
+    fn entry_at_position(&self, position: usize) -> Option<LocatedEntry<'_>> {
         let entry = self.entries.get(position)?.as_ref()?;
-        Some(EntryView {
+        Some(LocatedEntry {
             term: self.terms.get(position)?,
             dictionary: self,
             position,
@@ -466,7 +469,7 @@ mod tests {
         );
         assert_eq!(dictionary.entry_count(), 3);
         assert_eq!(dictionary.lexicon(), ["ran", "run", "sprint"]);
-        assert!(dictionary.view("running").is_none());
+        assert!(dictionary.locate("running").is_none());
         assert!(!dictionary.contains("running"));
         assert!(dictionary.contains("run"));
     }
@@ -482,13 +485,13 @@ mod tests {
         );
         let dictionary = compiled.contents().unwrap();
 
-        let sprint = dictionary.view("sprint").unwrap();
+        let sprint = dictionary.locate("sprint").unwrap();
         let link = sprint.entry.see_also.as_ref().unwrap();
         assert_eq!(link.distance(), -1);
         assert_eq!(sprint.entry_at(link).unwrap().term, "run");
 
         // A stub has a name, but no entry to follow the link to.
-        let lost = dictionary.view("lost").unwrap();
+        let lost = dictionary.locate("lost").unwrap();
         let link = lost.entry.see_also.as_ref().unwrap();
         assert_eq!(lost.term_at(link).unwrap(), "missing");
         assert!(lost.entry_at(link).is_none());

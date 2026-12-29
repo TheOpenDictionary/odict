@@ -101,7 +101,7 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 use crate::{
-    graph::{ArchivedDictionary, EntryView},
+    graph::{ArchivedDictionary, LocatedEntry},
     schema::{Dictionary, Entry},
 };
 
@@ -456,18 +456,18 @@ impl Searchable for Dictionary {
 }
 
 impl Searchable for ArchivedDictionary {
-    type Found<'a> = EntryView<'a>;
+    type Found<'a> = LocatedEntry<'a>;
 
-    fn find<'a>(&'a self, term: &str) -> Option<EntryView<'a>> {
-        self.view(term)
+    fn find<'a>(&'a self, term: &str) -> Option<LocatedEntry<'a>> {
+        self.locate(term)
     }
 
     /// A compiled entry links to its target, so the target's entry is found
     /// without a search.
     fn redirect<'a>(
         &'a self,
-        entry: EntryView<'a>,
-    ) -> crate::Result<Option<Redirect<'a, EntryView<'a>>>> {
+        entry: LocatedEntry<'a>,
+    ) -> crate::Result<Option<Redirect<'a, LocatedEntry<'a>>>> {
         entry.redirect()
     }
 }
@@ -732,9 +732,9 @@ impl ArchivedDictionary {
         Query: AsRef<str> + Send + Sync,
         Options: AsRef<LookupOptions> + Send + Sync,
     {
-        let views = for_each_query(queries, |query| lookup_query(self, query, options.as_ref()))?;
+        let located = for_each_query(queries, |query| lookup_query(self, query, options.as_ref()))?;
 
-        deserialize_results(views)
+        deserialize_results(located)
     }
 
     /// Splits each query into the longest terms that have entries, and
@@ -749,17 +749,17 @@ impl ArchivedDictionary {
         Query: AsRef<str> + Send + Sync,
         Options: AsRef<crate::split::SplitOptions> + Send + Sync,
     {
-        let views = for_each_query(queries, |query| split_query(self, query, options.as_ref()))?;
+        let located = for_each_query(queries, |query| split_query(self, query, options.as_ref()))?;
 
-        deserialize_results(views)
+        deserialize_results(located)
     }
 }
 
 /// Turns matches in a compiled dictionary into owned entries.
 fn deserialize_results(
-    results: Vec<LookupResult<EntryView<'_>>>,
+    results: Vec<LookupResult<LocatedEntry<'_>>>,
 ) -> crate::Result<Vec<LookupResult<Entry>>> {
-    let deserialize = |result: &LookupResult<EntryView<'_>>| {
+    let deserialize = |result: &LookupResult<LocatedEntry<'_>>| {
         Ok(LookupResult {
             entry: result.entry.deserialize()?,
             directed_from: result
