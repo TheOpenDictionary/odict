@@ -154,8 +154,13 @@ impl<'a> DictionaryDownloader<'a> {
         out_path: &Path,
         opts: &DownloadOptions<'a>,
     ) -> crate::Result<OpenDictionary> {
+        // An ETag only describes the file at the URL it came from. A file
+        // cached from another URL, such as the one an older release used, is
+        // downloaded again.
         let etag = match opts.caching {
-            true => get_metadata(out_path)?.map(|meta| meta.etag),
+            true => get_metadata(out_path)?
+                .filter(|meta| meta.url == url)
+                .map(|meta| meta.etag),
             false => None,
         };
 
@@ -463,7 +468,7 @@ mod tests {
             DictionaryMetadata {
                 etag: "\"existing-etag\"".to_string(),
                 last_modified: SystemTime::now(),
-                url: format!("{}/etag-dict.odict", mock_server.uri()),
+                url: format!("{}/wiktionary/es.odict", mock_server.uri()),
             },
         )
         .unwrap();
@@ -487,6 +492,57 @@ mod tests {
 
         assert!(output_file.exists());
         assert_eq!(fs::read(output_file).unwrap(), test_data);
+    }
+
+    #[tokio::test]
+    async fn test_download_ignores_etag_from_another_url() {
+        let mock_server = MockServer::start().await;
+        let temp_dir = TempDir::new().unwrap();
+        let output_file = temp_dir.path().join("es.odict");
+
+        fs::write(&output_file, b"file from the old address").unwrap();
+
+        set_metadata(
+            &output_file,
+            DictionaryMetadata {
+                etag: "\"existing-etag\"".to_string(),
+                last_modified: SystemTime::now(),
+                url: "https://example.com/wiktionary/es.odict".to_string(),
+            },
+        )
+        .unwrap();
+
+        // The server would answer "not modified" if it were sent the old ETag.
+        Mock::given(method("GET"))
+            .and(path("/wiktionary/es.odict"))
+            .and(header("If-None-Match", "\"existing-etag\""))
+            .respond_with(ResponseTemplate::new(304))
+            .mount(&mock_server)
+            .await;
+
+        Mock::given(method("GET"))
+            .and(path("/wiktionary/es.odict"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_bytes(b"file from the new address")
+                    .insert_header("etag", "\"new-etag\""),
+            )
+            .mount(&mock_server)
+            .await;
+
+        let downloader = create_test_downloader(mock_server.uri());
+        let options = DownloadOptions::default()
+            .with_caching(true)
+            .with_retries(0)
+            .with_out_dir(temp_dir.path());
+
+        let _ = downloader
+            .download_with_options("wiktionary/es", &options)
+            .await;
+
+        let requests = mock_server.received_requests().await.unwrap();
+        assert_eq!(requests.len(), 1);
+        assert!(!requests[0].headers.contains_key("if-none-match"));
     }
 
     #[tokio::test]
@@ -553,7 +609,7 @@ mod tests {
     #[tokio::test]
     async fn test_downloader_default() {
         let downloader = DictionaryDownloader::default();
-        assert_eq!(downloader.base_url, "https://dictionaries.odict.org");
+        assert_eq!(downloader.base_url, "https://dictionaries.odict.org/v4");
     }
 
     #[tokio::test]
