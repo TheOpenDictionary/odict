@@ -16,7 +16,7 @@ use super::constants::{CUSTOM_TOKENIZER, DEFAULT_TOKENIZER};
 use super::index::IndexOptions;
 
 use super::{
-    index::get_default_index_dir,
+    index::{get_default_index_dir, indexed_fingerprint},
     schema::{FIELD_DEFINITIONS, FIELD_TERM},
 };
 
@@ -87,10 +87,24 @@ macro_rules! search {
                 let opts = options.as_ref();
                 let index_path = opts.dir.join(self.id.as_str());
 
-                if opts.autoindex {
-                    if !index_path.exists() {
-                        self.index(IndexOptions::default().tokenizer(opts.tokenizer.clone()))?;
-                    }
+                // An index answers for the dictionary it was built from. If
+                // the dictionary has been compiled again since, the index
+                // would match on text that is no longer there.
+                let fingerprint = self.index_fingerprint()?;
+                let is_current =
+                    || indexed_fingerprint(&index_path).as_deref() == Some(fingerprint.as_str());
+
+                if opts.autoindex && !is_current() {
+                    self.index(
+                        IndexOptions::default()
+                            .dir(&opts.dir)
+                            .overwrite(true)
+                            .tokenizer(opts.tokenizer.clone()),
+                    )?;
+                } else if index_path.exists() && !is_current() {
+                    return Err(crate::Error::StaleIndex(
+                        index_path.to_string_lossy().into_owned(),
+                    ));
                 }
 
                 let index = Index::open_in_dir(&index_path)?;

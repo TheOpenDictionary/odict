@@ -347,7 +347,7 @@ odict search [OPTIONS] <DICTIONARY> <QUERY>
 | Flag                                | Description                                                                  |
 | ----------------------------------- | ---------------------------------------------------------------------------- |
 | `-f <FORMAT>, --format <FORMAT>`    | Format in which to print the results (default: `json`)                       |
-| `--index`                           | Creates a new index if one doesn't already exist                             |
+| `--index`                           | Creates an index if there is none, or replaces one built from another version of the dictionary |
 | `-r <RETRIES>, --retries <RETRIES>` | Number of times to retry loading the dictionary (remote-only) (default: `3`) |
 
 ---

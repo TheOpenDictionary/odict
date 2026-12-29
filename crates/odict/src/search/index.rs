@@ -1,4 +1,9 @@
-use std::{ffi::OsStr, fs::create_dir_all, fs::remove_dir_all, path::PathBuf};
+use std::{
+    ffi::OsStr,
+    fs::create_dir_all,
+    fs::remove_dir_all,
+    path::{Path, PathBuf},
+};
 use tantivy::{doc, tokenizer::TextAnalyzer, Index};
 
 use crate::{
@@ -113,7 +118,11 @@ macro_rules! index {
                 }
             }
 
-            index_writer.commit()?;
+            // The fingerprint is saved together with the documents, so an
+            // index never has one without the other.
+            let mut commit = index_writer.prepare_commit()?;
+            commit.set_payload(&self.index_fingerprint()?);
+            commit.commit()?;
             index_writer.wait_merging_threads()?;
 
             Ok(())
@@ -124,3 +133,27 @@ macro_rules! index {
 
 index!(Dictionary);
 index!(ArchivedDictionary);
+
+impl Dictionary {
+    /// What an index built from this dictionary records as its source.
+    ///
+    /// This reads the whole dictionary each time. A compiled dictionary has
+    /// the same value stored in it.
+    pub(super) fn index_fingerprint(&self) -> crate::Result<String> {
+        Ok(format!("{:016x}", self.fingerprint()?))
+    }
+}
+
+impl ArchivedDictionary {
+    /// What an index built from this dictionary records as its source.
+    pub(super) fn index_fingerprint(&self) -> crate::Result<String> {
+        Ok(format!("{:016x}", self.fingerprint.to_native()))
+    }
+}
+
+/// The fingerprint of the dictionary that the index in `path` was built
+/// from. `None` if there is no index there, or if it was built by a release
+/// that didn't record one.
+pub(super) fn indexed_fingerprint(path: &Path) -> Option<String> {
+    Index::open_in_dir(path).ok()?.load_metas().ok()?.payload
+}

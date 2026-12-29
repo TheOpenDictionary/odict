@@ -278,7 +278,7 @@ for token in tokens:
 | ----------- | -------------- | ------- | ---------------------------- |
 | `directory` | `str \| None`  | `None`  | Custom index directory       |
 | `threshold` | `int \| None`  | `None`  | Relevance threshold          |
-| `autoindex` | `bool \| None` | `None`  | Auto-create index if missing |
+| `autoindex` | `bool \| None` | `None`  | Create the index if it is missing or out of date |
 | `limit`     | `int \| None`  | `None`  | Maximum results              |
 
 ### `SplitOptions`

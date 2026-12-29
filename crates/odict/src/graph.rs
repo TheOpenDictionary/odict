@@ -67,6 +67,11 @@ pub enum Relation {
 pub struct Compiled<'a> {
     pub id: ID,
     pub name: Option<String>,
+    /// A hash of the dictionary this was compiled from, from
+    /// [`Dictionary::fingerprint`]. A search index stores the one it was
+    /// built from, which is how a search can tell that its index is for
+    /// another version of the dictionary.
+    pub(crate) fingerprint: u64,
     /// Every term, sorted: those with entries and the stubs.
     pub(crate) terms: Terms,
     /// The entry for each of `terms`, in the same order. Stubs have none.
@@ -238,6 +243,7 @@ pub(crate) fn serialize(dictionary: &Dictionary) -> Result<AlignedVec> {
     let compiled = Compiled {
         id: dictionary.id.clone(),
         name: dictionary.name.clone(),
+        fingerprint: dictionary.fingerprint()?,
         terms: Terms::new(terms.iter().copied())
             .ok_or_else(|| Error::Other("the dictionary has too many terms".into()))?,
         entries: terms

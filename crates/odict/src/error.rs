@@ -85,6 +85,10 @@ pub enum Error {
     #[error(transparent)]
     Index(#[from] tantivy::error::TantivyError),
 
+    #[cfg(feature = "search")]
+    #[error("The search index in {0} was built from another version of this dictionary. Build the index again with the overwrite option.")]
+    StaleIndex(String),
+
     #[error("Failed to parse ID: {0}")]
     InvalidID(String),
 
