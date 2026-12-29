@@ -38,8 +38,9 @@ jobs:
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
       - name: Setup mise
-        uses: jdx/mise-action@v4
+        uses: jdx/mise-action@v5
         with:
+          monorepo: false
           install: false
           cache: true
           experimental: true
@@ -107,8 +108,9 @@ jobs:
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
       - name: Setup mise
-        uses: jdx/mise-action@v4
+        uses: jdx/mise-action@v5
         with:
+          monorepo: false
           install: false
           cache: true
           experimental: true
@@ -234,8 +236,9 @@ jobs:
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
       - name: Setup mise
-        uses: jdx/mise-action@v4
+        uses: jdx/mise-action@v5
         with:
+          monorepo: false
           install: false
           cache: true
           experimental: true
@@ -279,8 +282,9 @@ jobs:
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
       - name: Setup mise
-        uses: jdx/mise-action@v4
+        uses: jdx/mise-action@v5
         with:
+          monorepo: false
           install: false
           cache: true
           experimental: true
@@ -335,8 +339,9 @@ jobs:
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
       - name: Setup mise
-        uses: jdx/mise-action@v4
+        uses: jdx/mise-action@v5
         with:
+          monorepo: false
           install: false
           cache: true
           experimental: true
@@ -378,8 +383,9 @@ jobs:
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
       - name: Setup mise
-        uses: jdx/mise-action@v4
+        uses: jdx/mise-action@v5
         with:
+          monorepo: false
           install: false
           cache: true
           experimental: true
