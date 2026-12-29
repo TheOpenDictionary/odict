@@ -97,11 +97,13 @@ jobs:
           - host: ubuntu-latest
             target: wasm32-wasip1-threads
             setup: |
-              wget -q https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-32/wasi-sdk-32.0-x86_64-linux.tar.gz
-              tar -xf wasi-sdk-32.0-x86_64-linux.tar.gz
-              echo "WASI_SDK_PATH=${GITHUB_WORKSPACE}/wasi-sdk-32.0-x86_64-linux" >> $GITHUB_ENV
-              echo "CC_wasm32_wasip1_threads=${GITHUB_WORKSPACE}/wasi-sdk-32.0-x86_64-linux/bin/clang" >> $GITHUB_ENV
-              echo "AR_wasm32_wasip1_threads=${GITHUB_WORKSPACE}/wasi-sdk-32.0-x86_64-linux/bin/llvm-ar" >> $GITHUB_ENV
+              WASI_SDK_VERSION=35
+              WASI_SDK=wasi-sdk-${WASI_SDK_VERSION}.0-x86_64-linux
+              wget -q https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-${WASI_SDK_VERSION}/${WASI_SDK}.tar.gz
+              tar -xf ${WASI_SDK}.tar.gz
+              echo "WASI_SDK_PATH=${GITHUB_WORKSPACE}/${WASI_SDK}" >> $GITHUB_ENV
+              echo "CC_wasm32_wasip1_threads=${GITHUB_WORKSPACE}/${WASI_SDK}/bin/clang" >> $GITHUB_ENV
+              echo "AR_wasm32_wasip1_threads=${GITHUB_WORKSPACE}/${WASI_SDK}/bin/llvm-ar" >> $GITHUB_ENV
               echo "CMAKE_BUILD_PARALLEL_LEVEL=2" >> $GITHUB_ENV
             build: mise run --skip-tools --no-deps //node:build:wasm
     name: stable - ${{ matrix.settings.target }} - node@24
