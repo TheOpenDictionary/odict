@@ -43,52 +43,47 @@
 
 use crate::schema::{ArchivedDictionary, Dictionary};
 
-macro_rules! lexicon {
-    ($t:ident) => {
-        impl $t {
-            /// Extract a sorted lexicon (list of terms) from the dictionary.
-            ///
-            /// This method collects all entry terms from the dictionary and returns
-            /// them as a sorted vector of string references. The terms are sorted
-            /// alphabetically using standard string ordering.
-            ///
-            /// # Returns
-            ///
-            /// A `Vec<&str>` containing all dictionary terms in alphabetical order.
-            /// Each term appears exactly once, even if there are multiple entries
-            /// with the same term.
-            ///
-            /// # Examples
-            ///
-            /// ```rust
-            /// use odict::Dictionary;
-            ///
-            /// let dict = Dictionary::from_path("dictionary.xml")?;
-            /// let lexicon = dict.lexicon();
-            ///
-            /// // Print first 10 terms
-            /// for term in lexicon.iter().take(10) {
-            ///     println!("{}", term);
-            /// }
-            /// # Ok::<(), Box<dyn std::error::Error>>(())
-            /// ```
-            ///
-            /// # Performance
-            ///
-            /// This operation has O(n log n) complexity due to sorting, where n is
-            /// the number of entries in the dictionary. The terms are collected
-            /// first, then sorted in-place.
-            pub fn lexicon(&self) -> Vec<&str> {
-                let mut vec: Vec<&str> = self
-                    .iter_entries()
-                    .map(|entry| entry.term.as_ref())
-                    .collect();
-                vec.sort();
-                vec
-            }
-        }
-    };
+impl Dictionary {
+    /// Extract a sorted lexicon (list of terms) from the dictionary.
+    ///
+    /// Returns every term that has an entry, in alphabetical order.
+    ///
+    /// # Examples
+    ///
+    /// ```rust
+    /// use odict::Dictionary;
+    ///
+    /// let dict = Dictionary::from_path("dictionary.xml")?;
+    /// let lexicon = dict.lexicon();
+    ///
+    /// // Print first 10 terms
+    /// for term in lexicon.iter().take(10) {
+    ///     println!("{}", term);
+    /// }
+    /// # Ok::<(), Box<dyn std::error::Error>>(())
+    /// ```
+    ///
+    /// # Performance
+    ///
+    /// This sorts the terms, so it takes O(n log n) for n entries.
+    pub fn lexicon(&self) -> Vec<&str> {
+        let mut terms: Vec<&str> = self
+            .entries
+            .iter()
+            .map(|entry| entry.term.as_str())
+            .collect();
+        terms.sort();
+        terms
+    }
 }
 
-lexicon!(Dictionary);
-lexicon!(ArchivedDictionary);
+impl ArchivedDictionary {
+    /// Extract a sorted lexicon (list of terms) from the dictionary.
+    ///
+    /// Returns every term that has an entry, in alphabetical order. A compiled
+    /// dictionary stores its terms sorted, so nothing is sorted here and no
+    /// entry is deserialized.
+    pub fn lexicon(&self) -> Vec<&str> {
+        self.iter_entries().map(|entry| entry.term).collect()
+    }
+}

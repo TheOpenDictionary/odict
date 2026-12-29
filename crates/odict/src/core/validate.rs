@@ -30,33 +30,40 @@ impl Entry {
         self.see_also.iter().chain(from_senses)
     }
 
-    /// The same references as [`Entry::references`], with their kind.
+    /// The same references as [`Entry::references`], in the same order, with
+    /// their kind. `EntryView::links` in [`crate::graph`] is the same walk
+    /// over a compiled entry.
     fn relationships(&self) -> Vec<TermRelationship<'_>> {
-        fn relationship<'a>(
-            entry: &'a Entry,
-            target: &'a EntryRef,
-            relation: Relation,
-        ) -> TermRelationship<'a> {
-            TermRelationship {
-                source: entry.term.as_str(),
-                target,
-                relation,
-            }
-        }
+        let source = self.term.as_str();
         let mut relationships = Vec::new();
         if let Some(target) = &self.see_also {
-            relationships.push(relationship(self, target, Relation::Redirect));
+            let relation = Relation::Redirect;
+            relationships.push(TermRelationship {
+                source,
+                target,
+                relation,
+            });
         }
         for sense in self.etymologies.iter().flat_map(|e| e.senses.iter()) {
             if let Some(target) = &sense.lemma {
-                relationships.push(relationship(self, target, Relation::Lemma));
+                let relation = Relation::Lemma;
+                relationships.push(TermRelationship {
+                    source,
+                    target,
+                    relation,
+                });
             }
             for form in &sense.forms {
+                let target = &form.term;
                 let relation = Relation::Form {
                     kind: form.kind.clone(),
                     tags: form.tags.clone(),
                 };
-                relationships.push(relationship(self, &form.term, relation));
+                relationships.push(TermRelationship {
+                    source,
+                    target,
+                    relation,
+                });
             }
         }
         relationships
@@ -103,14 +110,9 @@ impl Dictionary {
     pub fn unresolved_references(&self) -> Vec<TermRelationship<'_>> {
         self.entries
             .iter()
-            .filter(|entry| entry.references().any(|term| !self.has_entry(term)))
             .flat_map(|entry| entry.relationships())
-            .filter(|relationship| !self.has_entry(relationship.target))
+            .filter(|relationship| !self.entries.contains(relationship.target))
             .collect()
-    }
-
-    fn has_entry(&self, term: &str) -> bool {
-        self.entries.contains(term)
     }
 
     pub(crate) fn require_unique_terms(&self) -> Result<()> {

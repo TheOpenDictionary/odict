@@ -10,19 +10,27 @@
 //!
 //! Neither means anything without the dictionary, so both directions need
 //! help. The serializer has to know where each term is ([`Linking`]), and the
-//! deserializer has to turn places back into names ([`Resolving`]).
+//! deserializer has to turn positions back into names ([`Resolving`]).
+//!
+//! Writing an entry goes in this order, which is why `term` has to be the
+//! first field of `Entry`:
+//!
+//! 1. [`Headword`], on the entry's `term`, writes nothing and calls
+//!    [`Linking::enter`], which remembers the position of that term.
+//! 2. Each [`AsLink`] in the rest of the entry calls [`Linking::link`], which
+//!    returns the position of the term it names minus the remembered one.
+//!
+//! Reading is the reverse: [`Resolving::headword`] gives the entry its term
+//! back, and [`Resolving::term`] turns each distance into a name.
 
 use core::{alloc::Layout, error::Error, fmt, ptr::NonNull};
 
 use rkyv::{
     rancor::{fail, Fallible, Source, Strategy},
     ser::{sharing::SharingState, Allocator, Positional, Sharing, Writer},
-    vec::{ArchivedVec, VecResolver},
     with::{ArchiveWith, DeserializeWith, SerializeWith},
-    Archive, Archived, Deserialize, Place, Serialize,
+    Archived, Place,
 };
-
-use indexmap::IndexSet;
 
 use crate::intern::Interning;
 
@@ -151,7 +159,7 @@ pub(crate) struct LinkingAdapter<S, F> {
     serializer: S,
     position_of: F,
     /// The position of the entry being serialized.
-    source: i64,
+    current_entry: i64,
 }
 
 impl<S, F> LinkingAdapter<S, F> {
@@ -160,7 +168,7 @@ impl<S, F> LinkingAdapter<S, F> {
         Self {
             serializer,
             position_of,
-            source: 0,
+            current_entry: 0,
         }
     }
 
@@ -176,14 +184,15 @@ where
 {
     fn enter(&mut self, term: &str) -> Result<(), E> {
         match (self.position_of)(term) {
-            Some(position) => self.source = position.into(),
+            Some(position) => self.current_entry = position.into(),
             None => fail!(InvalidLink),
         }
         Ok(())
     }
 
     fn link(&mut self, term: &str) -> Result<i32, E> {
-        let distance = (self.position_of)(term).map(|target| i64::from(target) - self.source);
+        let distance =
+            (self.position_of)(term).map(|target| i64::from(target) - self.current_entry);
         match distance.map(i32::try_from) {
             Some(Ok(distance)) => Ok(distance),
             _ => fail!(InvalidLink),
@@ -234,47 +243,5 @@ where
 
     fn finish_interning(&mut self, value: &T, pos: usize) -> Result<(), E> {
         self.serializer.finish_interning(value, pos)
-    }
-}
-
-/// Archives an ordered set as a plain list.
-///
-/// A set is archived with its hash table, which costs space and is only worth
-/// it for sets that are searched in compiled dictionaries.
-#[derive(Debug)]
-pub struct AsList;
-
-impl<T: Archive> ArchiveWith<IndexSet<T>> for AsList {
-    type Archived = ArchivedVec<T::Archived>;
-    type Resolver = VecResolver;
-
-    fn resolve_with(set: &IndexSet<T>, resolver: Self::Resolver, out: Place<Self::Archived>) {
-        ArchivedVec::resolve_from_len(set.len(), resolver, out);
-    }
-}
-
-impl<T, S> SerializeWith<IndexSet<T>, S> for AsList
-where
-    T: Serialize<S>,
-    S: Fallible + Allocator + Writer + ?Sized,
-{
-    fn serialize_with(set: &IndexSet<T>, serializer: &mut S) -> Result<Self::Resolver, S::Error> {
-        ArchivedVec::serialize_from_iter::<T, _, _>(set.iter(), serializer)
-    }
-}
-
-impl<T, D> DeserializeWith<ArchivedVec<T::Archived>, IndexSet<T>, D> for AsList
-where
-    T: Archive + core::hash::Hash + Eq,
-    T::Archived: Deserialize<T, D>,
-    D: Fallible + ?Sized,
-{
-    fn deserialize_with(
-        list: &ArchivedVec<T::Archived>,
-        deserializer: &mut D,
-    ) -> Result<IndexSet<T>, D::Error> {
-        list.iter()
-            .map(|item| item.deserialize(deserializer))
-            .collect()
     }
 }

@@ -401,6 +401,20 @@ pub struct LookupResult<E> {
 /*                                   Methods                                  */
 /* -------------------------------------------------------------------------- */
 
+/// Adds a term to the terms a lookup has been through, and fails if it was
+/// already one of them, because the redirects then lead in a circle.
+fn visit(path: &mut Vec<String>, term: &str) -> crate::Result<()> {
+    if path.iter().any(|visited| visited == term) {
+        let mut chain = path.clone();
+        chain.push(term.to_string());
+        return Err(crate::Error::RedirectLoop(chain.join(" -> ")));
+    }
+
+    path.push(term.to_string());
+
+    Ok(())
+}
+
 macro_rules! lookup {
     ($tys:ident, $ret:ty, $vis:vis $lookup:ident, $split:ident) => {
         impl $tys {
@@ -418,16 +432,7 @@ Returns Some(LookupResult) on a match, or None if not found."#]
                 directed_from: Option<$ret>,
                 path: &mut Vec<String>,
             ) -> crate::Result<Option<LookupResult<$ret>>> {
-                // Check for redirect loop
-                if path.contains(&query.to_string()) {
-                    // Build the loop chain from the path in order
-                    let mut chain = path.clone();
-                    chain.push(query.to_string());
-                    return Err(crate::Error::RedirectLoop(chain.join(" -> ")));
-                }
-
-                // Add current query to path
-                path.push(query.to_string());
+                visit(path, query)?;
 
                 // Try exact match first
                 if let Some(entry) = self.find_exact(query) {
@@ -471,9 +476,10 @@ Returns Some(LookupResult) on a match, or None if not found."#]
                 path: &mut Vec<String>,
             ) -> crate::Result<Option<LookupResult<$ret>>> {
                 // Entries with etymologies are never treated as redirects
-                let redirect = match follow {
-                    true => self.redirect(entry)?,
-                    false => None,
+                let redirect = if *follow {
+                    self.redirect(entry)?
+                } else {
+                    None
                 };
 
                 let Some((also, target)) = redirect else {
@@ -491,13 +497,7 @@ Returns Some(LookupResult) on a match, or None if not found."#]
                     return self.find_entry(follow, insensitive, also, directed_from, path);
                 };
 
-                if path.iter().any(|term| term == also) {
-                    let mut chain = path.clone();
-                    chain.push(also.to_string());
-                    return Err(crate::Error::RedirectLoop(chain.join(" -> ")));
-                }
-
-                path.push(also.to_string());
+                visit(path, also)?;
 
                 let result = self.follow_entry(follow, insensitive, target, directed_from, path);
 
@@ -656,7 +656,7 @@ impl Dictionary {
         &'a self,
         entry: &'a Entry,
     ) -> crate::Result<Option<(&'a str, Option<&'a Entry>)>> {
-        Ok(entry.redirect_target()?.map(|term| (term, None)))
+        Ok(entry.redirect_target().map(|term| (term, None)))
     }
 }
 

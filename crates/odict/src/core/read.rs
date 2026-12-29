@@ -272,7 +272,7 @@ impl OpenDictionary {
         let version = read_version(&mut reader)?;
         let content = read_content(&mut reader)?;
 
-        graph::strip_header(&content)?;
+        graph::check_header(&content)?;
 
         Ok(Self {
             signature: signature.clone(),

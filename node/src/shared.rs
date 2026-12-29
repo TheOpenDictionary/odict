@@ -53,28 +53,7 @@ pub fn perform_tokenization(
 
     let tokens = dict.tokenize(text, opts).map_err(cast_error)?;
 
-    // Convert tokens manually
-    let mut mapped_tokens = Vec::new();
-
-    for token in tokens {
-        let mut entries = Vec::new();
-
-        for result in token.entries {
-            entries.push(types::LookupResult::from(result));
-        }
-
-        mapped_tokens.push(types::Token {
-            lemma: token.lemma.clone(),
-            language: token.language.map(|s| s.code().to_string()),
-            script: token.script.name().to_string(),
-            kind: format!("{:?}", token.kind),
-            start: token.start as u16,
-            end: token.end as u16,
-            entries,
-        });
-    }
-
-    Ok(mapped_tokens)
+    Ok(tokens.into_iter().map(types::Token::from).collect())
 }
 
 pub fn perform_split(

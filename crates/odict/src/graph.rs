@@ -1,10 +1,24 @@
 //! Compiled dictionaries, read as a graph of terms.
 //!
 //! An `.odict` file keeps every term once, in one sorted list, and stores
-//! entries as the same structs that are read from XML. Every term is a node. A
-//! term that an entry refers to but that has no entry of its own is a stub: a
-//! node with a name and nothing else. Every `see`, `lemma` and form is a link,
-//! stored as the distance from the entry that holds it to its target.
+//! entries as the same structs that are read from XML.
+//!
+//! The words this module uses:
+//!
+//! - **Term**: a headword, or a word that an entry refers to. Every term is
+//!   stored once, in [`Compiled::terms`], sorted.
+//! - **Position**: where a term is in that sorted list. Terms are found by
+//!   name with a binary search, and by position directly.
+//! - **Entry**: what the dictionary says about a term. [`Compiled::entries`]
+//!   has one slot per term, in the same order as the terms, so a term and its
+//!   entry share a position.
+//! - **Stub**: a term that an entry refers to but that has no entry of its
+//!   own. Its slot is empty. It has a name, and nothing can be looked up.
+//! - **Link**: a `see`, `lemma` or form. It is stored as a distance: the
+//!   position of the term it names, minus the position of the entry that
+//!   holds it. See [`crate::link`] for how that is written and read.
+//! - **View** ([`EntryView`]): a stored entry together with its position and
+//!   its dictionary, which is what it takes to turn distances back into names.
 
 use rkyv::{
     api::{deserialize_using, serialize_using},
@@ -17,7 +31,9 @@ use rkyv::{
 use crate::{
     intern::{Interner, InterningAdapter},
     link::{InvalidLink, LinkingAdapter, Resolving},
-    schema::{ArchivedEntry, ArchivedEntryRef, Dictionary, Entry, EntrySet, FormKind, ID},
+    schema::{
+        ArchivedEntry, ArchivedEntryRef, ArchivedForm, Dictionary, Entry, EntrySet, FormKind, ID,
+    },
     terms::Terms,
     Error, Result,
 };
@@ -55,7 +71,7 @@ pub struct Compiled<'a> {
     pub(crate) terms: Terms,
     /// The entry for each of `terms`, in the same order. Stubs have none.
     #[rkyv(with = Map<MapNiche<InlineAsBox>>)]
-    pub(crate) nodes: Vec<Option<&'a Entry>>,
+    pub(crate) entries: Vec<Option<&'a Entry>>,
 }
 
 /// A compiled dictionary, as it is stored.
@@ -76,7 +92,7 @@ pub(crate) struct EntryView<'a> {
     pub(crate) term: &'a str,
     dictionary: &'a ArchivedDictionary,
     /// Where the entry's term is among the dictionary's terms.
-    node: usize,
+    position: usize,
     entry: &'a ArchivedEntry,
 }
 
@@ -92,24 +108,27 @@ impl std::fmt::Debug for EntryView<'_> {
 impl<'a> EntryView<'a> {
     /// The name of the term that one of this entry's links points to.
     pub(crate) fn term_at(&self, link: &ArchivedEntryRef) -> Result<&'a str> {
-        self.target(link)
-            .and_then(|node| self.dictionary.terms.get(node))
+        self.term_at_distance(link.distance())
             .ok_or_else(invalid_link)
     }
 
     /// Follows one of this entry's links to its entry, without looking the
     /// term up. Returns `None` if the link points to a stub.
     pub(crate) fn entry_at(&self, link: &ArchivedEntryRef) -> Option<EntryView<'a>> {
-        self.dictionary.entry_at_node(self.target(link)?)
+        self.dictionary
+            .entry_at_position(self.target(link.distance())?)
     }
 
-    fn target(&self, link: &ArchivedEntryRef) -> Option<usize> {
-        self.at_distance(link.distance())
+    /// The position of the term that is `distance` terms after this entry's,
+    /// if the dictionary has one there.
+    fn target(&self, distance: i32) -> Option<usize> {
+        let distance = isize::try_from(distance).ok()?;
+        let target = self.position.checked_add_signed(distance)?;
+        (target < self.dictionary.terms.len()).then_some(target)
     }
 
-    fn at_distance(&self, distance: i32) -> Option<usize> {
-        self.node
-            .checked_add_signed(isize::try_from(distance).ok()?)
+    fn term_at_distance(&self, distance: i32) -> Option<&'a str> {
+        self.dictionary.terms.get(self.target(distance)?)
     }
 
     pub(crate) fn rank(&self) -> Option<u32> {
@@ -139,30 +158,49 @@ impl<'a> EntryView<'a> {
             .map_err(|e| Error::Deserialize(e.to_string()))
     }
 
-    /// Every link that starts at this entry, in source order.
-    fn links(&self) -> Result<Vec<(&'a ArchivedEntryRef, Relation)>> {
+    /// Every link that starts at this entry: its `see`, then each sense's
+    /// lemma and forms. [`Entry::relationships`] walks an entry that isn't
+    /// compiled in the same order.
+    fn links(&self) -> Vec<(&'a ArchivedEntryRef, StoredLink<'a>)> {
         let mut links = Vec::new();
         if let Some(target) = self.entry.see_also.as_ref() {
-            links.push((target, Relation::Redirect));
+            links.push((target, StoredLink::Redirect));
         }
         let senses = self.entry.etymologies.iter().flat_map(|e| e.senses.iter());
         for sense in senses {
             if let Some(target) = sense.lemma.as_ref() {
-                links.push((target, Relation::Lemma));
+                links.push((target, StoredLink::Lemma));
             }
             for form in sense.forms.iter() {
-                let relation = Relation::Form {
-                    kind: form
-                        .kind
-                        .as_ref()
-                        .map(deserialize_archived::<FormKind>)
-                        .transpose()?,
-                    tags: form.tags.iter().map(|tag| tag.to_string()).collect(),
-                };
-                links.push((&form.term, relation));
+                links.push((&form.term, StoredLink::Form(form)));
             }
         }
-        Ok(links)
+        links
+    }
+}
+
+/// The kind of a link in a compiled entry. It borrows the form it came from,
+/// so that listing links copies nothing.
+enum StoredLink<'a> {
+    Redirect,
+    Lemma,
+    Form(&'a ArchivedForm),
+}
+
+impl StoredLink<'_> {
+    fn relation(&self) -> Result<Relation> {
+        Ok(match self {
+            Self::Redirect => Relation::Redirect,
+            Self::Lemma => Relation::Lemma,
+            Self::Form(form) => Relation::Form {
+                kind: form
+                    .kind
+                    .as_ref()
+                    .map(deserialize_archived::<FormKind>)
+                    .transpose()?,
+                tags: form.tags.iter().map(|tag| tag.to_string()).collect(),
+            },
+        })
     }
 }
 
@@ -175,11 +213,7 @@ impl<E: Source> Resolving<E> for Names<'_> {
     }
 
     fn term(&self, distance: i32) -> std::result::Result<&str, E> {
-        let entry = &self.0;
-        let term = entry
-            .at_distance(distance)
-            .and_then(|node| entry.dictionary.terms.get(node));
-        match term {
+        match self.0.term_at_distance(distance) {
             Some(term) => Ok(term),
             None => rkyv::rancor::fail!(InvalidLink),
         }
@@ -206,7 +240,7 @@ pub(crate) fn serialize(dictionary: &Dictionary) -> Result<AlignedVec> {
         name: dictionary.name.clone(),
         terms: Terms::new(terms.iter().copied())
             .ok_or_else(|| Error::Other("the dictionary has too many terms".into()))?,
-        nodes: terms
+        entries: terms
             .iter()
             .map(|term| dictionary.entries.get(*term))
             .collect(),
@@ -239,14 +273,20 @@ pub(crate) fn access(content: &[u8]) -> Result<&ArchivedDictionary> {
     )?)
 }
 
-pub(crate) fn strip_header(content: &[u8]) -> Result<&[u8]> {
+/// Fails if the content doesn't start with the header of this layout, which
+/// is how a file from before the term graph is told apart.
+pub(crate) fn check_header(content: &[u8]) -> Result<()> {
+    strip_header(content).map(|_| ())
+}
+
+fn strip_header(content: &[u8]) -> Result<&[u8]> {
     content
         .strip_prefix(ARCHIVE_HEADER)
         .ok_or(Error::UnsupportedLayout)
 }
 
 fn invalid_link() -> Error {
-    Error::Other("a link points outside the dictionary".into())
+    Error::Other(InvalidLink.to_string())
 }
 
 impl ArchivedDictionary {
@@ -261,19 +301,19 @@ impl ArchivedDictionary {
 
     /// Iterates over every entry, in term order, without deserializing them.
     pub(crate) fn iter_entries(&self) -> impl Iterator<Item = EntryView<'_>> {
-        let nodes = self.terms.iter().zip(self.nodes.iter()).enumerate();
-        nodes.filter_map(move |(node, (term, entry))| {
+        let slots = self.terms.iter().zip(self.entries.iter()).enumerate();
+        slots.filter_map(move |(position, (term, entry))| {
             Some(EntryView {
                 term,
                 dictionary: self,
-                node,
+                position,
                 entry: entry.as_ref()?.get(),
             })
         })
     }
 
     pub fn entry_count(&self) -> usize {
-        self.nodes.iter().filter(|node| node.is_some()).count()
+        self.entries.iter().filter(|entry| entry.is_some()).count()
     }
 
     /// Gets the entry for a term. Stubs have none.
@@ -295,25 +335,21 @@ impl ArchivedDictionary {
 
     /// Gets the entry for a term, without deserializing it.
     pub(crate) fn view(&self, term: &str) -> Option<EntryView<'_>> {
-        self.entry_at_node(self.position(term)?)
+        self.entry_at_position(self.terms.position(term)?)
     }
 
-    fn position(&self, term: &str) -> Option<usize> {
-        self.terms.position(term)
-    }
-
-    fn entry_at_node(&self, node: usize) -> Option<EntryView<'_>> {
-        let entry = self.nodes.get(node)?.as_ref()?;
+    fn entry_at_position(&self, position: usize) -> Option<EntryView<'_>> {
+        let entry = self.entries.get(position)?.as_ref()?;
         Some(EntryView {
-            term: self.terms.get(node)?,
+            term: self.terms.get(position)?,
             dictionary: self,
-            node,
+            position,
             entry,
         })
     }
 
     pub fn deserialize(&self) -> Result<Dictionary> {
-        let mut entries = EntrySet::with_capacity(self.nodes.len());
+        let mut entries = EntrySet::with_capacity(self.entry_count());
         for entry in self.iter_entries() {
             entries.insert(entry.deserialize()?);
         }
@@ -330,29 +366,29 @@ impl ArchivedDictionary {
     ///
     /// Files don't store incoming links, so this reads the whole dictionary.
     pub fn connected_relationships(&self, term: &str) -> Result<Option<Vec<TermRelationship<'_>>>> {
-        let Some(start) = self.position(term) else {
+        let Some(start) = self.terms.position(term) else {
             return Ok(None);
         };
 
         let mut groups = Groups::new(self.terms.len());
         for entry in self.iter_entries() {
-            for (link, _) in entry.links()? {
-                let target = entry.target(link).filter(|node| *node < self.terms.len());
-                groups.join(entry.node, target.ok_or_else(invalid_link)?);
+            for (link, _) in entry.links() {
+                let target = entry.target(link.distance());
+                groups.join(entry.position, target.ok_or_else(invalid_link)?);
             }
         }
 
         let group = groups.find(start);
         let mut relationships = Vec::new();
         for entry in self.iter_entries() {
-            if groups.find(entry.node) != group {
+            if groups.find(entry.position) != group {
                 continue;
             }
-            for (link, relation) in entry.links()? {
+            for (link, kind) in entry.links() {
                 relationships.push(TermRelationship {
                     source: entry.term,
                     target: entry.term_at(link)?,
-                    relation,
+                    relation: kind.relation()?,
                 });
             }
         }
@@ -361,20 +397,22 @@ impl ArchivedDictionary {
     }
 }
 
-/// Connected groups of nodes, each identified by one of its nodes.
+/// Connected groups of terms. Each term is known by its position, and each
+/// group by the position of one of its terms.
 struct Groups(Vec<usize>);
 
 impl Groups {
-    fn new(nodes: usize) -> Self {
-        Self((0..nodes).collect())
+    fn new(terms: usize) -> Self {
+        Self((0..terms).collect())
     }
 
-    fn find(&mut self, mut node: usize) -> usize {
-        while self.0[node] != node {
-            self.0[node] = self.0[self.0[node]];
-            node = self.0[node];
+    /// The position that identifies the group a term is in.
+    fn find(&mut self, mut term: usize) -> usize {
+        while self.0[term] != term {
+            self.0[term] = self.0[self.0[term]];
+            term = self.0[term];
         }
-        node
+        term
     }
 
     fn join(&mut self, a: usize, b: usize) {

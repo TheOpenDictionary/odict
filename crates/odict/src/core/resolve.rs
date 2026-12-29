@@ -9,7 +9,7 @@
 //! The resolve functionality allows you to:
 //! - Look up entries by exact term match
 //! - Get direct access to entry data structures
-//! - Perform fast O(1) lookups using the underlying hash map
+//! - Check whether a term has an entry
 //!
 //! # Difference from Lookup
 //!
@@ -17,7 +17,7 @@
 //! - Only performs exact matches (no fuzzy matching or strategies)
 //! - Does not follow redirects or see_also links
 //! - Does not support case-insensitive fallback
-//! - Returns the raw entry structure rather than wrapped results
+//! - Returns the entry itself rather than a wrapped result
 //!
 //! # Examples
 //!
@@ -36,7 +36,10 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 //!
-//! ## Working with Archived Dictionaries
+//! ## Working with Compiled Dictionaries
+//!
+//! A compiled dictionary finds the term with a binary search and returns an
+//! owned entry. See [`ArchivedDictionary::resolve`](crate::graph::ArchivedDictionary::resolve).
 //!
 //! ```rust
 //! use odict::OpenDictionary;

@@ -84,10 +84,10 @@ impl Borrow<str> for Entry {
 
 impl Entry {
     /// The term to continue with when following redirects.
-    pub(crate) fn redirect_target(&self) -> crate::Result<Option<&str>> {
+    pub(crate) fn redirect_target(&self) -> Option<&str> {
         if !self.etymologies.is_empty() {
-            return Ok(None);
+            return None;
         }
-        Ok(self.see_also.as_deref().filter(|term| !term.is_empty()))
+        self.see_also.as_deref().filter(|term| !term.is_empty())
     }
 }

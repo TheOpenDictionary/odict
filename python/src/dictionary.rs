@@ -279,26 +279,6 @@ impl OpenDictionary {
 
         let tokens = dict.tokenize(&text, opts).map_err(cast_error)?;
 
-        let mut mapped_tokens = Vec::new();
-
-        for token in tokens {
-            let mut entries = Vec::new();
-
-            for result in token.entries {
-                entries.push(LookupResult::from(result));
-            }
-
-            mapped_tokens.push(Token {
-                lemma: token.lemma.clone(),
-                language: token.language.map(|s| s.code().to_string()),
-                script: token.script.name().to_string(),
-                kind: format!("{:?}", token.kind),
-                start: token.start,
-                end: token.end,
-                entries,
-            });
-        }
-
-        Ok(mapped_tokens)
+        Ok(tokens.into_iter().map(Token::from).collect())
     }
 }

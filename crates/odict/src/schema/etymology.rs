@@ -20,7 +20,7 @@ serializable! {
     pub pronunciations: Vec<Pronunciation>,
 
     #[serde(rename = "sense", default, with = "senses")]
-    #[rkyv(with = crate::link::AsList)]
+    #[rkyv(with = super::as_list::AsList)]
     pub senses: SenseSet,
 
     #[serde(rename = "@description")]

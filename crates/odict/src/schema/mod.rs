@@ -1,3 +1,4 @@
+mod as_list;
 mod definition;
 mod dictionary;
 mod entry;
