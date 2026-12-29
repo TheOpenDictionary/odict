@@ -31,7 +31,7 @@ pub struct CompileArgs {
 
     #[arg(
         long,
-        help = "Fail if a `see`, `lemma` or form names a term that has no entry"
+        help = "Fail if a `see` or `lemma` names a term that has no entry"
     )]
     strict: bool,
 }
@@ -135,11 +135,11 @@ mod tests {
         let description = describe_unresolved(&dictionary.unresolved_references());
         let lines = description.lines().collect::<Vec<_>>();
 
-        assert_eq!(lines[0], "14 references name a term that has no entry:");
+        // The form `ran` has no entry either, but forms aren't reported
+        assert_eq!(lines[0], "13 references name a term that has no entry:");
         assert_eq!(lines[1], "  run -> move (lemma)");
-        assert_eq!(lines[2], "  run -> ran (form)");
-        assert_eq!(lines[3], "  a0 -> b0 (see)");
+        assert_eq!(lines[2], "  a0 -> b0 (see)");
         assert_eq!(lines.len(), 12);
-        assert_eq!(lines[11], "  ...and 4 more");
+        assert_eq!(lines[11], "  ...and 3 more");
     }
 }

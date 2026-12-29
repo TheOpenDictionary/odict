@@ -4,8 +4,12 @@
 //! more lenient: a `see`, `lemma` or form may name a term that has no entry. The
 //! dictionary still compiles, and the term is stored as a stub that entries can
 //! point to but that can't be looked up.
+//!
+//! A `see` or `lemma` that names such a term is probably a mistake, because it
+//! sends the reader to an entry that isn't there.
 //! [`Dictionary::unresolved_references`] lists those, so that callers can warn
-//! about them or refuse to compile.
+//! about them or refuse to compile. A form is different: inflected forms
+//! usually have no entry of their own, so they are not listed.
 
 use indexmap::IndexSet;
 
@@ -102,15 +106,19 @@ impl Dictionary {
         repeated_terms(self.entries.iter().map(|entry| entry.term.as_str()))
     }
 
-    /// Every `see`, `lemma` and form that names a term without an entry, in
-    /// source order.
+    /// Every `see` and `lemma` that names a term without an entry, in source
+    /// order.
     ///
     /// These don't stop the dictionary from compiling. Each such term is stored
     /// as a stub: entries can point to it, but looking it up finds nothing.
+    ///
+    /// Forms that name a term without an entry are stored the same way, but
+    /// are not listed, because that is the usual case for an inflected form.
     pub fn unresolved_references(&self) -> Vec<TermRelationship<'_>> {
         self.entries
             .iter()
             .flat_map(|entry| entry.relationships())
+            .filter(|relationship| !matches!(relationship.relation, Relation::Form { .. }))
             .filter(|relationship| !self.entries.contains(relationship.target))
             .collect()
     }
@@ -167,7 +175,7 @@ mod tests {
     }
 
     #[test]
-    fn unresolved_references_are_listed_with_their_kind() {
+    fn unresolved_references_are_listed_with_their_kind_except_forms() {
         let dictionary = Dictionary::from_str(
             r#"<dictionary>
                 <entry term="run">
@@ -186,13 +194,10 @@ mod tests {
             .map(|reference| (reference.source, reference.target, reference.relation))
             .collect::<Vec<_>>();
 
-        assert_eq!(unresolved.len(), 3);
+        // `running` is a form without an entry, which isn't reported
+        assert_eq!(unresolved.len(), 2);
         assert_eq!(unresolved[0], ("run", "move", Relation::Lemma));
-        assert!(matches!(
-            unresolved[1],
-            ("run", "running", Relation::Form { .. })
-        ));
-        assert_eq!(unresolved[2], ("lost", "missing", Relation::Redirect));
+        assert_eq!(unresolved[1], ("lost", "missing", Relation::Redirect));
         assert!(dictionary.build().is_ok());
     }
 }

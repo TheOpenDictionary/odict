@@ -110,7 +110,7 @@ odict compile [OPTIONS] <INPUT>
 | `-o <OUTPUT>`      | Output path of compiled dictionary                              |
 | `-q <QUALITY>`     | Brotli compression level (between 0 and 11) (default: `8`)      |
 | `-w <WINDOW_SIZE>` | Brotli large window size (between 0 and 22) (default: `22`)     |
-| `--strict`         | Fail if a `see`, `lemma` or form names a term that has no entry |
+| `--strict`         | Fail if a `see` or `lemma` names a term that has no entry       |
 
 ---
 
