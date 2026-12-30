@@ -14,7 +14,7 @@
 use indexmap::IndexSet;
 
 use crate::{
-    graph::{Relation, TermRelationship},
+    relationships::{Relation, TermRelationship},
     schema::{Dictionary, Entry, EntryRef},
     Error, Result,
 };

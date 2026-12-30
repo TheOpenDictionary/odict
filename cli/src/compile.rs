@@ -6,7 +6,7 @@ use indicatif::{HumanDuration, ProgressBar};
 use odict::{
     compile::CompilerOptions,
     fs::infer_path,
-    graph::{Relation, TermRelationship},
+    relationships::{Relation, TermRelationship},
     schema::Dictionary,
     CompressOptions,
 };

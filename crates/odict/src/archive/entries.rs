@@ -32,7 +32,7 @@ pub(crate) struct EntryHandle<'a> {
     pub(crate) term: &'a str,
     dictionary: &'a ArchivedDictionary,
     /// Where the entry's term is among the dictionary's terms.
-    pub(super) position: usize,
+    position: usize,
     entry: &'a ArchivedEntry,
 }
 
@@ -58,9 +58,20 @@ impl<'a> EntryHandle<'a> {
             .handle_at(self.position_at(link.distance())?)
     }
 
+    /// Where this entry's term is among the dictionary's terms.
+    pub(crate) fn position(&self) -> usize {
+        self.position
+    }
+
+    /// The position of the term that one of this entry's links points to, if
+    /// the dictionary has one there.
+    pub(crate) fn position_of(&self, link: &ArchivedEntryRef) -> Option<usize> {
+        self.position_at(link.distance())
+    }
+
     /// The position of the term that is `distance` terms after this entry's,
     /// if the dictionary has one there. Every link is resolved here.
-    pub(super) fn position_at(&self, distance: i32) -> Option<usize> {
+    fn position_at(&self, distance: i32) -> Option<usize> {
         let distance = isize::try_from(distance).ok()?;
         let position = self.position.checked_add_signed(distance)?;
         (position < self.dictionary.terms.len()).then_some(position)
@@ -143,7 +154,7 @@ impl<E: Source> Resolving<E> for Names<'_> {
     }
 }
 
-pub(super) fn invalid_link() -> Error {
+pub(crate) fn invalid_link() -> Error {
     Error::Other(InvalidLink.to_string())
 }
 

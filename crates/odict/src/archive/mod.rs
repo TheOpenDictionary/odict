@@ -2,14 +2,14 @@
 //!
 //! A file keeps every term once, in one sorted list, and stores entries as
 //! the same structs that are read from XML. Only this module knows about
-//! blocks, distances and the rkyv plumbing behind them.
+//! blocks, distances and the rkyv plumbing behind them. The rest of the crate
+//! sees a term's position at most, as a number that identifies the term.
 //!
 //! - `layout`: the file's root struct, and writing and opening it.
 //! - `terms`: the sorted term list and its blocks.
 //! - `links`: how an entry's term and its references are stored as
 //!   distances, and read back as names.
 //! - `entries`: reading entries from a compiled dictionary.
-//! - `connected`: finding the entries that links connect to a term.
 //! - `fingerprint`: the hash that ties a search index to the dictionary it
 //!   was built from.
 //!
@@ -31,13 +31,12 @@
 //!   position and its dictionary, which is what it takes to turn distances
 //!   back into names.
 
-mod connected;
 mod entries;
 pub(crate) mod fingerprint;
 mod layout;
 pub(crate) mod links;
 mod terms;
 
-pub(crate) use entries::{deserialize_archived, EntryHandle, StoredLink};
+pub(crate) use entries::{deserialize_archived, invalid_link, EntryHandle, StoredLink};
 pub(crate) use layout::{access, check_header, serialize};
 pub use layout::{ArchivedCompiled, ArchivedDictionary, Compiled, CompiledResolver};

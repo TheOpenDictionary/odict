@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use anyhow::bail;
 use clap::Args;
 use console::style;
-use odict::{download::DictionaryDownloader, graph::Relation, LoadOptions, OpenDictionary};
+use odict::{download::DictionaryDownloader, relationships::Relation, LoadOptions, OpenDictionary};
 
 use crate::CLIContext;
 

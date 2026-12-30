@@ -1,6 +1,6 @@
 use std::str::FromStr;
 
-use odict::{graph::Relation, lookup::LookupOptions, schema::Dictionary, OpenDictionary};
+use odict::{lookup::LookupOptions, relationships::Relation, schema::Dictionary, OpenDictionary};
 
 fn fixture() -> Dictionary {
     Dictionary::from_str(
