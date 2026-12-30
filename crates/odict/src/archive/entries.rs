@@ -55,7 +55,7 @@ impl<'a> EntryHandle<'a> {
     /// term up. Returns `None` if the link points to a stub.
     pub(crate) fn entry_at(&self, link: &ArchivedEntryRef) -> Option<EntryHandle<'a>> {
         self.dictionary
-            .get_handle_at(self.position_at(link.distance())?)
+            .handle_at(self.position_at(link.distance())?)
     }
 
     /// The position of the term that is `distance` terms after this entry's,
@@ -195,11 +195,11 @@ impl ArchivedDictionary {
 
     /// Gets the entry for a term, without deserializing it.
     pub(crate) fn get_handle(&self, term: &str) -> Option<EntryHandle<'_>> {
-        self.get_handle_at(self.terms.position(term)?)
+        self.handle_at(self.terms.position(term)?)
     }
 
     /// The entry of the term at a position, if that term has one.
-    fn get_handle_at(&self, position: usize) -> Option<EntryHandle<'_>> {
+    fn handle_at(&self, position: usize) -> Option<EntryHandle<'_>> {
         let entry = self.entries.get(position)?.as_ref()?;
         Some(EntryHandle {
             term: self.terms.get(position)?,
