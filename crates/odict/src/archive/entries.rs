@@ -108,8 +108,9 @@ impl<'a> EntryHandle<'a> {
     /// the names its links stand for, and its own term, which isn't stored.
     pub(crate) fn deserialize(&self) -> Result<Entry> {
         let mut entry =
-            deserialize_using::<Entry, _, rkyv::rancor::Error>(self.entry, &mut Names(*self))
+            deserialize_using::<Entry, _, rkyv::rancor::Error>(self.entry, &mut LinkTargets(*self))
                 .map_err(|e| Error::Deserialize(e.to_string()))?;
+        // The stored entry doesn't hold its own term, so it comes back empty
         entry.term = self.term.to_owned();
         Ok(entry)
     }
@@ -143,11 +144,13 @@ pub(crate) enum StoredLink<'a> {
     Form(&'a ArchivedForm),
 }
 
-/// Gives an entry's links their names back when it is deserialized.
-struct Names<'a>(EntryHandle<'a>);
+/// The deserializer for an entry: it turns each link's stored distance back
+/// into the term the link points to. rkyv hands it to `AsLink` for every
+/// link in the entry.
+struct LinkTargets<'a>(EntryHandle<'a>);
 
-impl<E: Source> Resolving<E> for Names<'_> {
-    fn term(&self, distance: i32) -> std::result::Result<&str, E> {
+impl<E: Source> Resolving<E> for LinkTargets<'_> {
+    fn target(&self, distance: i32) -> std::result::Result<&str, E> {
         match self.0.name_at(distance) {
             Some(term) => Ok(term),
             None => rkyv::rancor::fail!(InvalidLink),
