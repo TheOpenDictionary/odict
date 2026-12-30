@@ -12,10 +12,7 @@ use super::{
     links::{InvalidLink, Resolving},
 };
 use crate::{
-    graph::Relation,
-    schema::{
-        ArchivedEntry, ArchivedEntryRef, ArchivedForm, Dictionary, Entry, EntrySet, FormKind,
-    },
+    schema::{ArchivedEntry, ArchivedEntryRef, ArchivedForm, Dictionary, Entry, EntrySet},
     Error, Result,
 };
 
@@ -50,37 +47,23 @@ impl std::fmt::Debug for LocatedEntry<'_> {
 impl<'a> LocatedEntry<'a> {
     /// The name of the term that one of this entry's links points to.
     pub(crate) fn term_at(&self, link: &ArchivedEntryRef) -> Result<&'a str> {
-        self.term_at_distance(link.distance())
+        self.position_at(link.distance())
+            .and_then(|position| self.dictionary.terms.get(position))
             .ok_or_else(invalid_link)
     }
 
     /// Follows one of this entry's links to its entry, without looking the
     /// term up. Returns `None` if the link points to a stub.
     pub(crate) fn entry_at(&self, link: &ArchivedEntryRef) -> Option<LocatedEntry<'a>> {
-        self.dictionary
-            .entry_at_position(self.target(link.distance())?)
-    }
-
-    /// Where this entry's term is among the dictionary's terms.
-    pub(crate) fn position(&self) -> usize {
-        self.position
-    }
-
-    /// The position of the term that one of this entry's links points to.
-    pub(crate) fn position_at(&self, link: &ArchivedEntryRef) -> Result<usize> {
-        self.target(link.distance()).ok_or_else(invalid_link)
+        self.dictionary.located(self.position_at(link.distance())?)
     }
 
     /// The position of the term that is `distance` terms after this entry's,
-    /// if the dictionary has one there.
-    fn target(&self, distance: i32) -> Option<usize> {
+    /// if the dictionary has one there. Every link is resolved here.
+    fn position_at(&self, distance: i32) -> Option<usize> {
         let distance = isize::try_from(distance).ok()?;
-        let target = self.position.checked_add_signed(distance)?;
-        (target < self.dictionary.terms.len()).then_some(target)
-    }
-
-    fn term_at_distance(&self, distance: i32) -> Option<&'a str> {
-        self.dictionary.terms.get(self.target(distance)?)
+        let position = self.position.checked_add_signed(distance)?;
+        (position < self.dictionary.terms.len()).then_some(position)
     }
 
     pub(crate) fn rank(&self) -> Option<u32> {
@@ -111,8 +94,8 @@ impl<'a> LocatedEntry<'a> {
     }
 
     /// Every link that starts at this entry: its `see`, then each sense's
-    /// lemma and forms. [`Entry::relationships`] walks an entry that isn't
-    /// compiled in the same order.
+    /// lemma and forms, in the order [`Entry::references`] lists them for an
+    /// entry that isn't compiled.
     pub(crate) fn links(&self) -> Vec<(&'a ArchivedEntryRef, StoredLink<'a>)> {
         let mut links = Vec::new();
         if let Some(target) = self.entry.see_also.as_ref() {
@@ -139,23 +122,6 @@ pub(crate) enum StoredLink<'a> {
     Form(&'a ArchivedForm),
 }
 
-impl StoredLink<'_> {
-    pub(crate) fn relation(&self) -> Result<Relation> {
-        Ok(match self {
-            Self::Redirect => Relation::Redirect,
-            Self::Lemma => Relation::Lemma,
-            Self::Form(form) => Relation::Form {
-                kind: form
-                    .kind
-                    .as_ref()
-                    .map(deserialize_archived::<FormKind>)
-                    .transpose()?,
-                tags: form.tags.iter().map(|tag| tag.to_string()).collect(),
-            },
-        })
-    }
-}
-
 /// Gives an entry its names back when it is deserialized.
 struct Names<'a>(LocatedEntry<'a>);
 
@@ -165,7 +131,9 @@ impl<E: Source> Resolving<E> for Names<'_> {
     }
 
     fn term(&self, distance: i32) -> std::result::Result<&str, E> {
-        match self.0.term_at_distance(distance) {
+        let entry = &self.0;
+        let position = entry.position_at(distance);
+        match position.and_then(|position| entry.dictionary.terms.get(position)) {
             Some(term) => Ok(term),
             None => rkyv::rancor::fail!(InvalidLink),
         }
@@ -224,10 +192,11 @@ impl ArchivedDictionary {
 
     /// Gets the entry for a term, without deserializing it.
     pub(crate) fn locate(&self, term: &str) -> Option<LocatedEntry<'_>> {
-        self.entry_at_position(self.terms.position(term)?)
+        self.located(self.terms.position(term)?)
     }
 
-    fn entry_at_position(&self, position: usize) -> Option<LocatedEntry<'_>> {
+    /// The entry of the term at a position, if that term has one.
+    fn located(&self, position: usize) -> Option<LocatedEntry<'_>> {
         let entry = self.entries.get(position)?.as_ref()?;
         Some(LocatedEntry {
             term: self.terms.get(position)?,
@@ -250,19 +219,65 @@ impl ArchivedDictionary {
         })
     }
 
-    /// How many terms the dictionary has, counting those without an entry.
-    pub(crate) fn term_count(&self) -> usize {
-        self.terms.len()
+    /// The fingerprint of the dictionary this was compiled from. See
+    /// [`fingerprint`](super::fingerprint).
+    pub(crate) fn fingerprint(&self) -> u64 {
+        self.fingerprint.to_native()
     }
 
-    /// Where a term is among the dictionary's terms, whether or not it has
-    /// an entry.
-    pub(crate) fn position_of(&self, term: &str) -> Option<usize> {
-        self.terms.position(term)
+    /// Every entry that is connected to a term through links, in either
+    /// direction and over any number of steps. Returns `None` if the
+    /// dictionary doesn't mention the term.
+    ///
+    /// Files don't store incoming links, so this reads the whole dictionary.
+    pub(crate) fn connected_entries(&self, term: &str) -> Result<Option<Vec<LocatedEntry<'_>>>> {
+        let Some(start) = self.terms.position(term) else {
+            return Ok(None);
+        };
+
+        let mut groups = Groups::new(self.terms.len());
+        for entry in self.iter_entries() {
+            for (link, _) in entry.links() {
+                let target = entry.position_at(link.distance());
+                groups.join(entry.position, target.ok_or_else(invalid_link)?);
+            }
+        }
+
+        let group = groups.find(start);
+        let connected = self
+            .iter_entries()
+            .filter(|entry| groups.find(entry.position) == group)
+            .collect();
+
+        Ok(Some(connected))
     }
 }
 
-fn deserialize_archived<T>(archived: &T::Archived) -> Result<T>
+/// Connected groups of terms. Each term is known by its position, and each
+/// group by the position of one of its terms.
+struct Groups(Vec<usize>);
+
+impl Groups {
+    fn new(terms: usize) -> Self {
+        Self((0..terms).collect())
+    }
+
+    /// The position that identifies the group a term is in.
+    fn find(&mut self, mut term: usize) -> usize {
+        while self.0[term] != term {
+            self.0[term] = self.0[self.0[term]];
+            term = self.0[term];
+        }
+        term
+    }
+
+    fn join(&mut self, a: usize, b: usize) {
+        let (a, b) = (self.find(a), self.find(b));
+        self.0[a] = b;
+    }
+}
+
+pub(crate) fn deserialize_archived<T>(archived: &T::Archived) -> Result<T>
 where
     T: rkyv::Archive,
     T::Archived: rkyv::Deserialize<T, rkyv::api::high::HighDeserializer<rkyv::rancor::Error>>,

@@ -8,7 +8,9 @@
 //! - `terms`: the sorted term list and its blocks.
 //! - `links`: how an entry's term and its references are stored as
 //!   distances, and read back as names.
-//! - `dictionary`: reading entries from a compiled dictionary.
+//! - `entries`: reading entries from a compiled dictionary.
+//! - `fingerprint`: the hash that ties a search index to the dictionary it
+//!   was built from.
 //!
 //! The words these modules use:
 //!
@@ -28,11 +30,12 @@
 //!   position and its dictionary, which is what it takes to turn distances
 //!   back into names.
 
-mod dictionary;
+mod entries;
+pub(crate) mod fingerprint;
 mod layout;
 pub(crate) mod links;
 mod terms;
 
-pub(crate) use dictionary::LocatedEntry;
+pub(crate) use entries::{deserialize_archived, LocatedEntry, StoredLink};
 pub(crate) use layout::{access, check_header, serialize};
 pub use layout::{ArchivedCompiled, ArchivedDictionary, Compiled, CompiledResolver};

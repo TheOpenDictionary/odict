@@ -34,43 +34,27 @@ impl Entry {
         self.see_also.iter().chain(from_senses)
     }
 
-    /// The same references as [`Entry::references`], in the same order, with
-    /// their kind. `LocatedEntry::links` in [`crate::archive`] is the same walk
-    /// over a compiled entry.
-    fn relationships(&self) -> Vec<TermRelationship<'_>> {
-        let source = self.term.as_str();
-        let mut relationships = Vec::new();
-        if let Some(target) = &self.see_also {
-            let relation = Relation::Redirect;
-            relationships.push(TermRelationship {
-                source,
+    /// The references that are expected to name a term with an entry: this
+    /// entry's `see` and each sense's lemma, in source order. A form usually
+    /// names a term without one, so forms are left out.
+    fn references_to_entries(&self) -> impl Iterator<Item = TermRelationship<'_>> {
+        let redirect = self
+            .see_also
+            .iter()
+            .map(|target| (target, Relation::Redirect));
+        let lemmas = self
+            .etymologies
+            .iter()
+            .flat_map(|etymology| etymology.senses.iter())
+            .filter_map(|sense| Some((sense.lemma.as_ref()?, Relation::Lemma)));
+
+        redirect
+            .chain(lemmas)
+            .map(|(target, relation)| TermRelationship {
+                source: &self.term,
                 target,
                 relation,
-            });
-        }
-        for sense in self.etymologies.iter().flat_map(|e| e.senses.iter()) {
-            if let Some(target) = &sense.lemma {
-                let relation = Relation::Lemma;
-                relationships.push(TermRelationship {
-                    source,
-                    target,
-                    relation,
-                });
-            }
-            for form in &sense.forms {
-                let target = &form.term;
-                let relation = Relation::Form {
-                    kind: form.kind.clone(),
-                    tags: form.tags.clone(),
-                };
-                relationships.push(TermRelationship {
-                    source,
-                    target,
-                    relation,
-                });
-            }
-        }
-        relationships
+            })
     }
 }
 
@@ -117,8 +101,7 @@ impl Dictionary {
     pub fn unresolved_references(&self) -> Vec<TermRelationship<'_>> {
         self.entries
             .iter()
-            .flat_map(|entry| entry.relationships())
-            .filter(|relationship| !matches!(relationship.relation, Relation::Form { .. }))
+            .flat_map(|entry| entry.references_to_entries())
             .filter(|relationship| !self.entries.contains(relationship.target))
             .collect()
     }

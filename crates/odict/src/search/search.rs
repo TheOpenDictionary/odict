@@ -91,23 +91,27 @@ macro_rules! search {
                 // the dictionary has been compiled again since, the index
                 // would match on text that is no longer there.
                 let fingerprint = self.index_fingerprint()?;
-                let is_current =
-                    || indexed_fingerprint(&index_path).as_deref() == Some(fingerprint.as_str());
+                let existing = Index::open_in_dir(&index_path);
+                let is_current = existing
+                    .as_ref()
+                    .is_ok_and(|index| indexed_fingerprint(index).as_ref() == Some(&fingerprint));
 
-                if opts.autoindex && !is_current() {
+                let index = if is_current || !opts.autoindex {
+                    if index_path.exists() && !is_current {
+                        return Err(crate::Error::StaleIndex(
+                            index_path.to_string_lossy().into_owned(),
+                        ));
+                    }
+                    existing?
+                } else {
                     self.index(
                         IndexOptions::default()
                             .dir(&opts.dir)
                             .overwrite(true)
                             .tokenizer(opts.tokenizer.clone()),
                     )?;
-                } else if index_path.exists() && !is_current() {
-                    return Err(crate::Error::StaleIndex(
-                        index_path.to_string_lossy().into_owned(),
-                    ));
-                }
-
-                let index = Index::open_in_dir(&index_path)?;
+                    Index::open_in_dir(&index_path)?
+                };
 
                 index
                     .tokenizers()

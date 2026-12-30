@@ -249,7 +249,7 @@ impl OpenDictionary {
     /// Returns an error if:
     /// - The signature is invalid (not an ODict file)
     /// - The version is incompatible with this library
-    /// - The content predates the term graph layout ([`Error::UnsupportedLayout`])
+    /// - The content was written by a release from before this layout ([`Error::UnsupportedLayout`])
     /// - The content cannot be decompressed
     /// - The binary format is corrupted
     ///

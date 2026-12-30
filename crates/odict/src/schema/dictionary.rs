@@ -45,39 +45,7 @@ impl FromStr for Dictionary {
     type Err = crate::Error;
 }
 
-/// Hashes what is written to it with 64-bit FNV-1a.
-///
-/// The hash is stored in compiled dictionaries and in search indexes, so it
-/// has to give the same answer in every release. The standard library's
-/// hasher doesn't promise that.
-struct Fnv1a(u64);
-
-impl std::io::Write for Fnv1a {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        for byte in bytes {
-            self.0 = (self.0 ^ u64::from(*byte)).wrapping_mul(0x0000_0100_0000_01b3);
-        }
-        Ok(bytes.len())
-    }
-
-    fn flush(&mut self) -> std::io::Result<()> {
-        Ok(())
-    }
-}
-
 impl Dictionary {
-    /// A hash of everything in the dictionary: its ID, its name and its
-    /// entries, in order.
-    ///
-    /// Two dictionaries with the same fingerprint have the same content, as
-    /// far as a 64-bit hash can tell. Compiling stores it in the file, so a
-    /// compiled dictionary has the fingerprint of its source.
-    pub(crate) fn fingerprint(&self) -> crate::Result<u64> {
-        let mut hasher = Fnv1a(0xcbf2_9ce4_8422_2325);
-        serde_json::to_writer(&mut hasher, self)?;
-        Ok(hasher.0)
-    }
-
     pub(crate) fn iter_entries(&self) -> impl Iterator<Item = &Entry> {
         self.entries.iter()
     }

@@ -4,7 +4,11 @@
 //! those relationships and finds the ones connected to a term. How they are
 //! stored is in [`crate::archive`].
 
-use crate::{schema::FormKind, Result};
+use crate::{
+    archive::{deserialize_archived, StoredLink},
+    schema::FormKind,
+    Result,
+};
 
 // Compiled dictionaries used to be defined here, and are still exported from
 // here so that existing imports keep working.
@@ -34,28 +38,17 @@ impl ArchivedDictionary {
     ///
     /// Files don't store incoming links, so this reads the whole dictionary.
     pub fn connected_relationships(&self, term: &str) -> Result<Option<Vec<TermRelationship<'_>>>> {
-        let Some(start) = self.position_of(term) else {
+        let Some(entries) = self.connected_entries(term)? else {
             return Ok(None);
         };
 
-        let mut groups = Groups::new(self.term_count());
-        for entry in self.iter_entries() {
-            for (link, _) in entry.links() {
-                groups.join(entry.position(), entry.position_at(link)?);
-            }
-        }
-
-        let group = groups.find(start);
         let mut relationships = Vec::new();
-        for entry in self.iter_entries() {
-            if groups.find(entry.position()) != group {
-                continue;
-            }
+        for entry in entries {
             for (link, kind) in entry.links() {
                 relationships.push(TermRelationship {
                     source: entry.term,
                     target: entry.term_at(link)?,
-                    relation: kind.relation()?,
+                    relation: Relation::of(&kind)?,
                 });
             }
         }
@@ -64,26 +57,20 @@ impl ArchivedDictionary {
     }
 }
 
-/// Connected groups of terms. Each term is known by its position, and each
-/// group by the position of one of its terms.
-struct Groups(Vec<usize>);
-
-impl Groups {
-    fn new(terms: usize) -> Self {
-        Self((0..terms).collect())
-    }
-
-    /// The position that identifies the group a term is in.
-    fn find(&mut self, mut term: usize) -> usize {
-        while self.0[term] != term {
-            self.0[term] = self.0[self.0[term]];
-            term = self.0[term];
-        }
-        term
-    }
-
-    fn join(&mut self, a: usize, b: usize) {
-        let (a, b) = (self.find(a), self.find(b));
-        self.0[a] = b;
+impl Relation {
+    /// The kind of a link in a compiled entry.
+    fn of(link: &StoredLink<'_>) -> Result<Self> {
+        Ok(match link {
+            StoredLink::Redirect => Self::Redirect,
+            StoredLink::Lemma => Self::Lemma,
+            StoredLink::Form(form) => Self::Form {
+                kind: form
+                    .kind
+                    .as_ref()
+                    .map(deserialize_archived::<FormKind>)
+                    .transpose()?,
+                tags: form.tags.iter().map(|tag| tag.to_string()).collect(),
+            },
+        })
     }
 }

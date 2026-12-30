@@ -11,7 +11,7 @@ use rkyv::{
     with::{InlineAsBox, Map, MapNiche},
 };
 
-use super::{links::LinkingAdapter, terms::Terms};
+use super::{fingerprint, links::LinkingAdapter, terms::Terms};
 use crate::{
     intern::{Interner, InterningAdapter},
     schema::{Dictionary, Entry, ID},
@@ -19,7 +19,8 @@ use crate::{
 };
 
 /// Identifies the archive layout, and precedes the archive in the payload of
-/// every `.odict` file. The last byte is the layout version.
+/// every `.odict` file. The last byte is the layout version. The letters are
+/// historical: the layout was first called the term graph.
 const ARCHIVE_HEADER: &[u8; 8] = b"ODTG\0\0\0\x01";
 
 /// What an `.odict` file stores.
@@ -30,7 +31,7 @@ pub struct Compiled<'a> {
     pub id: ID,
     pub name: Option<String>,
     /// A hash of the dictionary this was compiled from, from
-    /// [`Dictionary::fingerprint`]. A search index stores the one it was
+    /// [`fingerprint::of`]. A search index stores the one it was
     /// built from, which is how a search can tell that its index is for
     /// another version of the dictionary.
     pub(crate) fingerprint: u64,
@@ -45,7 +46,7 @@ pub struct Compiled<'a> {
 pub type ArchivedDictionary = ArchivedCompiled<'static>;
 
 /// Lists every term of a dictionary, sorted.
-fn terms(dictionary: &Dictionary) -> Vec<&str> {
+fn sorted_terms(dictionary: &Dictionary) -> Vec<&str> {
     let mut terms: Vec<&str> = Vec::with_capacity(dictionary.entries.len());
     for entry in dictionary.entries.iter() {
         terms.push(entry.term.as_str());
@@ -58,19 +59,19 @@ fn terms(dictionary: &Dictionary) -> Vec<&str> {
 
 /// Serializes a dictionary as the content of an `.odict` file.
 pub(crate) fn serialize(dictionary: &Dictionary) -> Result<AlignedVec> {
-    let terms = terms(dictionary);
+    let sorted = sorted_terms(dictionary);
     let compiled = Compiled {
         id: dictionary.id.clone(),
         name: dictionary.name.clone(),
-        fingerprint: dictionary.fingerprint()?,
-        terms: Terms::new(terms.iter().copied())
+        fingerprint: fingerprint::of(dictionary)?,
+        terms: Terms::new(sorted.iter().copied())
             .ok_or_else(|| Error::Other("the dictionary has too many terms".into()))?,
-        entries: terms
+        entries: sorted
             .iter()
             .map(|term| dictionary.entries.get(*term))
             .collect(),
     };
-    let position_of = |term: &str| u32::try_from(terms.binary_search(&term).ok()?).ok();
+    let position_of = |term: &str| u32::try_from(sorted.binary_search(&term).ok()?).ok();
 
     let archive = with_arena(|arena| {
         let mut serializer = LinkingAdapter::new(
@@ -99,7 +100,7 @@ pub(crate) fn access(content: &[u8]) -> Result<&ArchivedDictionary> {
 }
 
 /// Fails if the content doesn't start with the header of this layout, which
-/// is how a file from before the term graph is told apart.
+/// is how a file that an earlier release wrote is told apart.
 pub(crate) fn check_header(content: &[u8]) -> Result<()> {
     strip_header(content).map(|_| ())
 }

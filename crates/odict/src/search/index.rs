@@ -1,14 +1,9 @@
-use std::{
-    ffi::OsStr,
-    fs::create_dir_all,
-    fs::remove_dir_all,
-    path::{Path, PathBuf},
-};
+use std::{ffi::OsStr, fs::create_dir_all, fs::remove_dir_all, path::PathBuf};
 use tantivy::{doc, tokenizer::TextAnalyzer, Index};
 
 use crate::{
-    archive::ArchivedDictionary, config::DEFAULT_CONFIG_DIR, preview::PreviewOptions,
-    schema::Dictionary,
+    archive::fingerprint, archive::ArchivedDictionary, config::DEFAULT_CONFIG_DIR,
+    preview::PreviewOptions, schema::Dictionary,
 };
 
 use super::constants::{CUSTOM_TOKENIZER, DEFAULT_TOKENIZER};
@@ -140,20 +135,24 @@ impl Dictionary {
     /// This reads the whole dictionary each time. A compiled dictionary has
     /// the same value stored in it.
     pub(super) fn index_fingerprint(&self) -> crate::Result<String> {
-        Ok(format!("{:016x}", self.fingerprint()?))
+        Ok(as_payload(fingerprint::of(self)?))
     }
 }
 
 impl ArchivedDictionary {
     /// What an index built from this dictionary records as its source.
     pub(super) fn index_fingerprint(&self) -> crate::Result<String> {
-        Ok(format!("{:016x}", self.fingerprint.to_native()))
+        Ok(as_payload(self.fingerprint()))
     }
 }
 
-/// The fingerprint of the dictionary that the index in `path` was built
-/// from. `None` if there is no index there, or if it was built by a release
-/// that didn't record one.
-pub(super) fn indexed_fingerprint(path: &Path) -> Option<String> {
-    Index::open_in_dir(path).ok()?.load_metas().ok()?.payload
+/// How a fingerprint is written in an index.
+fn as_payload(fingerprint: u64) -> String {
+    format!("{fingerprint:016x}")
+}
+
+/// The fingerprint of the dictionary that an index was built from. `None`
+/// if it was built by a release that didn't record one.
+pub(super) fn indexed_fingerprint(index: &Index) -> Option<String> {
+    index.load_metas().ok()?.payload
 }
