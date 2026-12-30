@@ -55,95 +55,42 @@
 
 use crate::schema::{ArchivedDictionary, Dictionary};
 
-impl ArchivedDictionary {
-    /// Create an iterator over all rank values in the compiled dictionary.
-    ///
-    /// This internal method filters entries to only those with rank values.
-    fn rank_iter(&self) -> impl Iterator<Item = u32> + '_ {
-        self.iter_entries().filter_map(|entry| entry.rank())
-    }
-}
-
 impl Dictionary {
-    /// Create an iterator over all rank values in the dictionary.
+    /// The smallest rank that any entry has, or `None` if no entry has one.
     ///
-    /// This internal method filters entries to only those with rank values.
-    fn rank_iter(&self) -> impl Iterator<Item = u32> + '_ {
+    /// This looks at every entry.
+    pub fn min_rank(&self) -> Option<u32> {
+        self.ranks().min()
+    }
+
+    /// The largest rank that any entry has, or `None` if no entry has one.
+    ///
+    /// This looks at every entry.
+    pub fn max_rank(&self) -> Option<u32> {
+        self.ranks().max()
+    }
+
+    fn ranks(&self) -> impl Iterator<Item = u32> + '_ {
         self.entries.iter().filter_map(|entry| entry.rank)
     }
 }
 
-macro_rules! rank {
-    ($t:ident) => {
-        impl $t {
-            /// Find the minimum rank value across all entries in the dictionary.
-            ///
-            /// This method searches through all entries that have rank values and
-            /// returns the smallest rank number. Since lower ranks typically indicate
-            /// higher importance or frequency, this represents the "highest priority" entry.
-            ///
-            /// # Returns
-            ///
-            /// - `Some(u32)` - The minimum rank value if any entries have ranks
-            /// - `None` - If no entries in the dictionary have rank values
-            ///
-            /// # Examples
-            ///
-            /// ```rust
-            /// use odict::Dictionary;
-            ///
-            /// let dict = Dictionary::from_path("dictionary.xml")?;
-            ///
-            /// match dict.min_rank() {
-            ///     Some(min_rank) => println!("Most important entry has rank: {}", min_rank),
-            ///     None => println!("No entries have rank information"),
-            /// }
-            /// # Ok::<(), Box<dyn std::error::Error>>(())
-            /// ```
-            ///
-            /// # Performance
-            ///
-            /// This operation has O(n) complexity where n is the number of entries
-            /// in the dictionary, as it must examine all entries to find the minimum.
-            pub fn min_rank(&self) -> Option<u32> {
-                self.rank_iter().min()
-            }
+impl ArchivedDictionary {
+    /// The smallest rank that any entry has, or `None` if no entry has one.
+    ///
+    /// This looks at every entry, without deserializing them.
+    pub fn min_rank(&self) -> Option<u32> {
+        self.ranks().min()
+    }
 
-            /// Find the maximum rank value across all entries in the dictionary.
-            ///
-            /// This method searches through all entries that have rank values and
-            /// returns the largest rank number. Since higher ranks typically indicate
-            /// lower importance or frequency, this represents the "lowest priority" entry.
-            ///
-            /// # Returns
-            ///
-            /// - `Some(u32)` - The maximum rank value if any entries have ranks
-            /// - `None` - If no entries in the dictionary have rank values
-            ///
-            /// # Examples
-            ///
-            /// ```rust
-            /// use odict::Dictionary;
-            ///
-            /// let dict = Dictionary::from_path("dictionary.xml")?;
-            ///
-            /// match dict.max_rank() {
-            ///     Some(max_rank) => println!("Least important entry has rank: {}", max_rank),
-            ///     None => println!("No entries have rank information"),
-            /// }
-            /// # Ok::<(), Box<dyn std::error::Error>>(())
-            /// ```
-            ///
-            /// # Performance
-            ///
-            /// This operation has O(n) complexity where n is the number of entries
-            /// in the dictionary, as it must examine all entries to find the maximum.
-            pub fn max_rank(&self) -> Option<u32> {
-                self.rank_iter().max()
-            }
-        }
-    };
+    /// The largest rank that any entry has, or `None` if no entry has one.
+    ///
+    /// This looks at every entry, without deserializing them.
+    pub fn max_rank(&self) -> Option<u32> {
+        self.ranks().max()
+    }
+
+    fn ranks(&self) -> impl Iterator<Item = u32> + '_ {
+        self.iter_entries().filter_map(|entry| entry.rank())
+    }
 }
-
-rank!(Dictionary);
-rank!(ArchivedDictionary);

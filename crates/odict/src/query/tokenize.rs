@@ -72,66 +72,81 @@ fn is_valid_token(input: &str) -> bool {
     !c.trim().is_empty()
 }
 
-macro_rules! tokenize {
-    ($t:ident, $r:ty) => {
-        impl $t {
-            #[allow(clippy::needless_lifetimes)]
-            pub fn tokenize<'a, Options>(
-                &'a self,
-                text: &str,
-                options: Options,
-            ) -> crate::Result<Vec<Token<$r>>>
-            where
-                Options: AsRef<TokenizeOptions> + Send + Sync,
-            {
-                let opts = options.as_ref();
+/// Splits text into tokens, and looks each one up with `lookup`.
+fn tokenize_with<T, Lookup>(
+    text: &str,
+    options: &TokenizeOptions,
+    lookup: Lookup,
+) -> crate::Result<Vec<Token<T>>>
+where
+    T: Send,
+    Lookup: Fn(&Vec<&str>, LookupOptions) -> crate::Result<Vec<LookupResult<T>>> + Sync,
+{
+    text.segment_with_option(None, options.allow_list.as_deref())
+        .filter(|token| !token.is_separator() && is_valid_token(token.lemma()))
+        .collect::<Vec<_>>()
+        .par_iter()
+        .map(|token| {
+            let lemma = token.lemma();
+            let script = token.script;
 
-                let results = text
-                    .segment_with_option(
-                        None,
-                        options.as_ref().allow_list.as_ref().map(|v| v.as_slice()),
-                    )
-                    .filter(|token| !token.is_separator() && is_valid_token(token.lemma()))
-                    .collect::<Vec<_>>()
-                    .par_iter()
-                    .map(|token| {
-                        let lemma = token.lemma();
+            // Chinese and Japanese text has no spaces, so a token can be
+            // several words
+            let strategy = if script == Script::Cj {
+                LookupStrategy::Split(1)
+            } else {
+                LookupStrategy::Exact
+            };
 
-                        let script = token.script;
+            let entries = lookup(
+                &vec![lemma],
+                LookupOptions::default()
+                    .strategy(strategy)
+                    .follow(options.follow)
+                    .insensitive(options.insensitive),
+            )?;
 
-                        let lookup_method = if script == Script::Cj {
-                            LookupStrategy::Split(1)
-                        } else {
-                            LookupStrategy::Exact
-                        };
-
-                        let query = vec![lemma];
-
-                        let entries = self.lookup(
-                            &query,
-                            LookupOptions::default()
-                                .strategy(lookup_method)
-                                .follow(opts.follow)
-                                .insensitive(opts.insensitive),
-                        )?;
-
-                        Ok(Token {
-                            lemma: lemma.to_string(),
-                            start: token.char_start,
-                            end: token.char_end,
-                            kind: token.kind,
-                            script,
-                            language: token.language,
-                            entries,
-                        })
-                    })
-                    .collect::<crate::Result<Vec<_>>>()?;
-
-                Ok(results)
-            }
-        }
-    };
+            Ok(Token {
+                lemma: lemma.to_string(),
+                start: token.char_start,
+                end: token.char_end,
+                kind: token.kind,
+                script,
+                language: token.language,
+                entries,
+            })
+        })
+        .collect()
 }
 
-tokenize!(Dictionary, &'a Entry);
-tokenize!(ArchivedDictionary, Entry);
+impl Dictionary {
+    /// Splits text into tokens, with the entries for each one.
+    pub fn tokenize<'a, Options>(
+        &'a self,
+        text: &str,
+        options: Options,
+    ) -> crate::Result<Vec<Token<&'a Entry>>>
+    where
+        Options: AsRef<TokenizeOptions> + Send + Sync,
+    {
+        tokenize_with(text, options.as_ref(), |query, lookup| {
+            self.lookup(query, lookup)
+        })
+    }
+}
+
+impl ArchivedDictionary {
+    /// Splits text into tokens, with the entries for each one.
+    pub fn tokenize<Options>(
+        &self,
+        text: &str,
+        options: Options,
+    ) -> crate::Result<Vec<Token<Entry>>>
+    where
+        Options: AsRef<TokenizeOptions> + Send + Sync,
+    {
+        tokenize_with(text, options.as_ref(), |query, lookup| {
+            self.lookup(query, lookup)
+        })
+    }
+}

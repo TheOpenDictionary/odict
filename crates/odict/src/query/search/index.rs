@@ -2,8 +2,10 @@ use std::{ffi::OsStr, fs::create_dir_all, fs::remove_dir_all, path::PathBuf};
 use tantivy::{doc, tokenizer::TextAnalyzer, Index};
 
 use crate::{
-    archive::fingerprint, archive::ArchivedDictionary, config::DEFAULT_CONFIG_DIR,
-    format::preview::PreviewOptions, schema::Dictionary,
+    archive::{fingerprint, ArchivedDictionary},
+    config::DEFAULT_CONFIG_DIR,
+    format::preview::PreviewOptions,
+    schema::{Dictionary, Entry},
 };
 
 use super::constants::{CUSTOM_TOKENIZER, DEFAULT_TOKENIZER};
@@ -74,81 +76,125 @@ impl AsRef<IndexOptions> for IndexOptions {
     }
 }
 
-macro_rules! index {
-    ($name:ident) => {
-      impl $name {
-        pub fn index<Options: AsRef<IndexOptions>>(
-            &self,
-            options: Options,
-        ) -> crate::Result<()> {
-            let opts = options.as_ref();
-            let index_path = opts.dir.join(self.id.as_str());
+/// What a dictionary has to offer to be indexed and searched. Both kinds of
+/// dictionary do, so [`index`] and [`search`](super::search) are written once.
+pub(super) trait Indexable: Sync {
+    fn id(&self) -> &str;
 
-            if opts.overwrite && index_path.exists() {
-                remove_dir_all(&index_path)?;
-            }
+    /// What an index built from this dictionary records as its source.
+    fn fingerprint(&self) -> crate::Result<u64>;
 
-            if !index_path.exists() {
-                create_dir_all(&index_path)?;
-            }
+    /// Every entry's term, with the text that is searched for it.
+    fn documents(&self) -> impl Iterator<Item = (&str, String)>;
 
-            let index = Index::create_in_dir(&index_path, SCHEMA.to_owned())?;
-
-            index
-                .tokenizers()
-                .register(CUSTOM_TOKENIZER, opts.tokenizer.clone());
-
-            let mut index_writer = index.writer(opts.memory)?;
-
-            for (i, entry) in self.iter_entries().enumerate() {
-                let term: &str = entry.term.as_ref();
-                let document = doc!(
-                  *FIELD_TERM => term,
-                  *FIELD_DEFINITIONS => entry.preview(PreviewOptions::default())
-                );
-
-                if index_writer.add_document(document).is_ok() {
-                    let cb = options.as_ref().cb_on_item.as_ref();
-                    cb(i, term);
-                }
-            }
-
-            // The fingerprint is saved together with the documents, so an
-            // index never has one without the other.
-            let mut commit = index_writer.prepare_commit()?;
-            commit.set_payload(&self.index_fingerprint()?);
-            commit.commit()?;
-            index_writer.wait_merging_threads()?;
-
-            Ok(())
-        }
-    }
-    };
+    /// The entry that a search result names.
+    fn entry(&self, term: &str) -> crate::Result<Option<Entry>>;
 }
 
-index!(Dictionary);
-index!(ArchivedDictionary);
+impl Indexable for Dictionary {
+    fn id(&self) -> &str {
+        self.id.as_str()
+    }
 
-impl Dictionary {
-    /// What an index built from this dictionary records as its source.
-    ///
     /// This reads the whole dictionary each time. A compiled dictionary has
     /// the same value stored in it.
-    pub(super) fn index_fingerprint(&self) -> crate::Result<String> {
-        Ok(as_payload(fingerprint::of(self)?))
+    fn fingerprint(&self) -> crate::Result<u64> {
+        fingerprint::of(self)
+    }
+
+    fn documents(&self) -> impl Iterator<Item = (&str, String)> {
+        self.entries.iter().map(|entry| {
+            (
+                entry.term.as_str(),
+                entry.preview(PreviewOptions::default()),
+            )
+        })
+    }
+
+    fn entry(&self, term: &str) -> crate::Result<Option<Entry>> {
+        Ok(self.resolve(term).cloned())
+    }
+}
+
+impl Indexable for ArchivedDictionary {
+    fn id(&self) -> &str {
+        self.id.as_str()
+    }
+
+    fn fingerprint(&self) -> crate::Result<u64> {
+        Ok(self.fingerprint())
+    }
+
+    fn documents(&self) -> impl Iterator<Item = (&str, String)> {
+        self.iter_entries()
+            .map(|entry| (entry.term, entry.preview(PreviewOptions::default())))
+    }
+
+    fn entry(&self, term: &str) -> crate::Result<Option<Entry>> {
+        self.resolve(term)
+    }
+}
+
+pub(super) fn index<D: Indexable + ?Sized>(
+    dictionary: &D,
+    options: &IndexOptions,
+) -> crate::Result<()> {
+    let index_path = options.dir.join(dictionary.id());
+
+    if options.overwrite && index_path.exists() {
+        remove_dir_all(&index_path)?;
+    }
+
+    if !index_path.exists() {
+        create_dir_all(&index_path)?;
+    }
+
+    let index = Index::create_in_dir(&index_path, SCHEMA.to_owned())?;
+
+    index
+        .tokenizers()
+        .register(CUSTOM_TOKENIZER, options.tokenizer.clone());
+
+    let mut index_writer = index.writer(options.memory)?;
+
+    for (i, (term, definitions)) in dictionary.documents().enumerate() {
+        let document = doc!(
+          *FIELD_TERM => term,
+          *FIELD_DEFINITIONS => definitions
+        );
+
+        if index_writer.add_document(document).is_ok() {
+            (options.cb_on_item)(i, term);
+        }
+    }
+
+    // The fingerprint is saved together with the documents, so an
+    // index never has one without the other.
+    let mut commit = index_writer.prepare_commit()?;
+    commit.set_payload(&index_fingerprint(dictionary)?);
+    commit.commit()?;
+    index_writer.wait_merging_threads()?;
+
+    Ok(())
+}
+
+impl Dictionary {
+    /// Builds the full-text index that [`search`](Self::search) reads.
+    pub fn index<Options: AsRef<IndexOptions>>(&self, options: Options) -> crate::Result<()> {
+        index(self, options.as_ref())
     }
 }
 
 impl ArchivedDictionary {
-    /// What an index built from this dictionary records as its source.
-    pub(super) fn index_fingerprint(&self) -> crate::Result<String> {
-        Ok(as_payload(self.fingerprint()))
+    /// Builds the full-text index that [`search`](Self::search) reads.
+    pub fn index<Options: AsRef<IndexOptions>>(&self, options: Options) -> crate::Result<()> {
+        index(self, options.as_ref())
     }
 }
 
-/// How a fingerprint is written in an index.
-fn as_payload(fingerprint: u64) -> String {
-    format!("{fingerprint:016x}")
+/// A dictionary's fingerprint, as it is written in an index.
+pub(super) fn index_fingerprint<D: Indexable + ?Sized>(dictionary: &D) -> crate::Result<String> {
+    Ok(format!("{:016x}", dictionary.fingerprint()?))
 }
 
 /// The fingerprint of the dictionary that an index was built from. `None`

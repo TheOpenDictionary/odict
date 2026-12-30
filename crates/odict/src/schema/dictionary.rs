@@ -50,8 +50,4 @@ impl Dictionary {
     pub fn from_path<P: AsRef<Path>>(path: P) -> crate::Result<Self> {
         Self::from_str(&crate::fs::read_to_string(path)?)
     }
-
-    pub(crate) fn iter_entries(&self) -> impl Iterator<Item = &Entry> {
-        self.entries.iter()
-    }
 }
