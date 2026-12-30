@@ -427,7 +427,7 @@ fn lookup_query<'a, S: Searchable + ?Sized>(
 fn split_with_options<'a, S: Searchable + ?Sized>(
     source: &'a S,
     query: &str,
-    options: &crate::split::SplitOptions,
+    options: &super::split::SplitOptions,
 ) -> crate::Result<Vec<LookupResult<S::Found<'a>>>> {
     let lookup = LookupOptions::default()
         .follow(options.follow)
@@ -499,7 +499,7 @@ impl Dictionary {
     ) -> crate::Result<Vec<LookupResult<&'a Entry>>>
     where
         Query: AsRef<str> + Send + Sync,
-        Options: AsRef<crate::split::SplitOptions> + Send + Sync,
+        Options: AsRef<super::split::SplitOptions> + Send + Sync,
     {
         for_each_query(queries, |query| {
             split_with_options(self, query, options.as_ref())
@@ -559,7 +559,7 @@ impl ArchivedDictionary {
     ) -> crate::Result<Vec<LookupResult<Entry>>>
     where
         Query: AsRef<str> + Send + Sync,
-        Options: AsRef<crate::split::SplitOptions> + Send + Sync,
+        Options: AsRef<super::split::SplitOptions> + Send + Sync,
     {
         let handles = for_each_query(queries, |query| {
             split_with_options(self, query, options.as_ref())
@@ -594,7 +594,7 @@ fn deserialize_results(
 mod tests {
     use std::str::FromStr;
 
-    use crate::{lookup::LookupOptions, schema::Dictionary};
+    use crate::{query::lookup::LookupOptions, schema::Dictionary};
 
     #[test]
     fn test_lookup_follow_limit() {

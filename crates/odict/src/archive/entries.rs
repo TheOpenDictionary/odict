@@ -29,8 +29,8 @@ use crate::{
 /// without deserializing the entry.
 ///
 /// What every reader needs is here. A method that serves one feature is next
-/// to that feature: `redirect` in `core/lookup.rs`, `rank` in `core/rank.rs`,
-/// `preview` in `search/index.rs` and `links` in `relationships.rs`.
+/// to that feature: `redirect` in `query/lookup.rs`, `rank` in `query/rank.rs`,
+/// `preview` in `query/search/index.rs` and `links` in `relationships.rs`.
 #[derive(Clone, Copy)]
 pub(crate) struct EntryHandle<'a> {
     pub(crate) term: &'a str,
@@ -133,7 +133,7 @@ impl ArchivedDictionary {
     /// when the file is damaged.
     ///
     /// For case-insensitive matching and redirects, see the
-    /// [`lookup`](crate::core::lookup) module.
+    /// [`lookup`](crate::query::lookup) module.
     pub fn resolve(&self, term: &str) -> Result<Option<Entry>> {
         self.get_handle(term)
             .map(|entry| entry.deserialize())

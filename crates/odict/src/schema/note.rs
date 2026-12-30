@@ -14,7 +14,7 @@ serializable! {
     pub id: Option<String>,
 
     #[serde(rename = "@value")]
-    #[rkyv(with = crate::intern::Intern)]
+    #[rkyv(with = crate::archive::intern::Intern)]
     pub value: String,
   }
 }

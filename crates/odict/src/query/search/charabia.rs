@@ -59,7 +59,7 @@ impl Tokenizer for CharabiaTokenizer {
 
 #[cfg(test)]
 mod tests {
-    use crate::search::charabia::CharabiaTokenizer;
+    use crate::query::search::charabia::CharabiaTokenizer;
     use tantivy::tokenizer::*;
 
     #[test]

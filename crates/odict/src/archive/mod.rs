@@ -5,6 +5,9 @@
 //! blocks, distances and the rkyv plumbing behind them. The rest of the crate
 //! sees a term's position at most, as a number that identifies the term.
 //!
+//! - `container`: what is wrapped around the archive in a file: the
+//!   signature, the version and the compression.
+//! - `version`: the version a file was written by.
 //! - `layout`: the file's root struct, and writing and opening it.
 //! - `terms`: the sorted term list and its blocks.
 //! - `links`: how an entry's term and its references are stored as
@@ -12,6 +15,7 @@
 //! - `entries`: reading entries from a compiled dictionary.
 //! - `fingerprint`: the hash that ties a search index to the dictionary it
 //!   was built from.
+//! - `intern`: storing a string that is repeated once.
 //!
 //! # The words these modules use
 //!
@@ -66,12 +70,16 @@
 
 #[cfg(test)]
 mod compatibility;
+pub(crate) mod container;
 mod entries;
 pub(crate) mod fingerprint;
+pub(crate) mod intern;
 mod layout;
 pub(crate) mod links;
 mod terms;
+pub mod version;
 
+pub use container::CompressOptions;
 pub(crate) use entries::{deserialize_archived, EntryHandle};
 pub(crate) use layout::{access, check_header, serialize};
 pub use layout::{ArchivedCompiled, ArchivedDictionary, Compiled, CompiledResolver};

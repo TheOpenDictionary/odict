@@ -98,7 +98,7 @@ impl Dictionary {
     /// # See Also
     ///
     /// For more advanced lookup operations with fuzzy matching, case-insensitive
-    /// search, and redirect following, see the [`lookup`](crate::core::lookup) module.
+    /// search, and redirect following, see the [`lookup`](crate::query::lookup) module.
     pub fn resolve(&self, term: &str) -> Option<&Entry> {
         self.entries.get(term)
     }

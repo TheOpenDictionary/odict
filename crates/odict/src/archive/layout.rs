@@ -13,11 +13,11 @@ use rkyv::{
 
 use super::{
     fingerprint,
+    intern::{Interner, InterningAdapter},
     links::{AtPosition, LinkingAdapter},
     terms::Terms,
 };
 use crate::{
-    intern::{Interner, InterningAdapter},
     schema::{Dictionary, Entry, ID},
     Error, Result,
 };

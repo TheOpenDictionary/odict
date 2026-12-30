@@ -8,12 +8,12 @@ use super::entry::EntryJSON;
 use super::token::TokenJSON;
 
 use crate::{
-    lookup::LookupResult,
+    query::lookup::LookupResult,
     schema::{Dictionary, Entry},
 };
 
 #[cfg(feature = "tokenize-latin")]
-use crate::tokenize::Token;
+use crate::query::tokenize::Token;
 
 pub struct JSONSerializer {}
 
