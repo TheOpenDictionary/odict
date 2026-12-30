@@ -20,8 +20,8 @@
 //! its group. Lookups don't use any of this.
 
 use crate::{
-    archive::{deserialize_archived, invalid_link, ArchivedDictionary, StoredLink},
-    schema::FormKind,
+    archive::{deserialize_archived, invalid_link, ArchivedDictionary, EntryHandle},
+    schema::{ArchivedEntryRef, ArchivedForm, FormKind},
     Result,
 };
 
@@ -80,6 +80,36 @@ impl ArchivedDictionary {
         }
 
         Ok(Some(relationships))
+    }
+}
+
+/// The kind of a link in a compiled entry. It borrows the form it came from,
+/// so that listing links copies nothing.
+pub(crate) enum StoredLink<'a> {
+    Redirect,
+    Lemma,
+    Form(&'a ArchivedForm),
+}
+
+impl<'a> EntryHandle<'a> {
+    /// Every link that starts at this entry: its `see`, then each sense's
+    /// lemma and forms, in the order [`Entry::references`](crate::schema::Entry)
+    /// lists them for an entry that isn't compiled.
+    pub(crate) fn links(&self) -> Vec<(&'a ArchivedEntryRef, StoredLink<'a>)> {
+        let mut links = Vec::new();
+        if let Some(target) = self.entry.see_also.as_ref() {
+            links.push((target, StoredLink::Redirect));
+        }
+        let senses = self.entry.etymologies.iter().flat_map(|e| e.senses.iter());
+        for sense in senses {
+            if let Some(target) = sense.lemma.as_ref() {
+                links.push((target, StoredLink::Lemma));
+            }
+            for form in sense.forms.iter() {
+                links.push((&form.term, StoredLink::Form(form)));
+            }
+        }
+        links
     }
 }
 

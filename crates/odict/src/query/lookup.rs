@@ -274,6 +274,21 @@ impl Searchable for ArchivedDictionary {
     }
 }
 
+impl<'a> EntryHandle<'a> {
+    /// The term to continue with when following redirects, and its entry if
+    /// it has one. Like [`Entry::redirect_target`], for a compiled entry.
+    fn redirect(&self) -> crate::Result<Option<Redirect<'a, EntryHandle<'a>>>> {
+        let Some(link) = self.entry.see_also.as_ref() else {
+            return Ok(None);
+        };
+        if !self.entry.etymologies.is_empty() {
+            return Ok(None);
+        }
+        let term = self.term_at(link)?;
+        Ok((!term.is_empty()).then(|| (term, self.entry_at(link))))
+    }
+}
+
 /// Finds the entry for a term. This is the whole search for one term.
 ///
 /// It goes from term to term, starting at `query`, until one has an entry to

@@ -80,7 +80,7 @@ mod terms;
 pub mod version;
 
 pub use container::CompressOptions;
-pub(crate) use entries::{deserialize_archived, EntryHandle, StoredLink};
+pub(crate) use entries::{deserialize_archived, EntryHandle};
 pub(crate) use layout::{access, check_header, serialize};
 pub use layout::{ArchivedCompiled, ArchivedDictionary, Compiled, CompiledResolver};
 pub(crate) use links::invalid_link;

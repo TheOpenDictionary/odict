@@ -2,7 +2,7 @@ use std::{ffi::OsStr, fs::create_dir_all, fs::remove_dir_all, path::PathBuf};
 use tantivy::{doc, tokenizer::TextAnalyzer, Index};
 
 use crate::{
-    archive::{fingerprint, ArchivedDictionary},
+    archive::{fingerprint, ArchivedDictionary, EntryHandle},
     config::DEFAULT_CONFIG_DIR,
     format::preview::PreviewOptions,
     schema::{Dictionary, Entry},
@@ -113,6 +113,13 @@ impl Indexable for Dictionary {
 
     fn entry(&self, term: &str) -> crate::Result<Option<Entry>> {
         Ok(self.resolve(term).cloned())
+    }
+}
+
+impl EntryHandle<'_> {
+    /// The text that is indexed for the entry, read without deserializing it.
+    fn preview(&self, options: PreviewOptions) -> String {
+        self.entry.preview(options)
     }
 }
 
