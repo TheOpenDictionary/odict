@@ -401,20 +401,6 @@ pub struct LookupResult<E> {
 /*                                   Methods                                  */
 /* -------------------------------------------------------------------------- */
 
-/// Adds a term to the terms a lookup has been through, and fails if it was
-/// already one of them, because the redirects then lead in a circle.
-fn visit(path: &mut Vec<String>, term: &str) -> crate::Result<()> {
-    if path.iter().any(|visited| visited == term) {
-        let mut chain = path.clone();
-        chain.push(term.to_string());
-        return Err(crate::Error::RedirectLoop(chain.join(" -> ")));
-    }
-
-    path.push(term.to_string());
-
-    Ok(())
-}
-
 /// A dictionary that lookups can search.
 ///
 /// There are two: a [`Dictionary`], which holds its entries in memory, and a
@@ -472,92 +458,90 @@ impl Searchable for ArchivedDictionary {
     }
 }
 
-/// Finds the entry for a term, then follows its redirects if `follow` is set.
-///
-/// If the term has no entry and `insensitive` is set, the term is tried again
-/// in lowercase.
-///
-/// `path` holds the terms that redirects have led through so far. It is how a
-/// circle of redirects is noticed.
-fn find_entry<'a, S: Searchable + ?Sized>(
-    source: &'a S,
+/// Which optional steps a lookup takes.
+#[derive(Clone, Copy)]
+struct Steps {
+    /// Follow redirects from the entry that is found.
     follow: bool,
+    /// Try a term again in lowercase if it has no entry.
     insensitive: bool,
-    query: &str,
-    directed_from: Option<S::Found<'a>>,
-    path: &mut Vec<String>,
-) -> crate::Result<Option<LookupResult<S::Found<'a>>>> {
-    visit(path, query)?;
-
-    let result = match source.find(query) {
-        Some(entry) => follow_entry(source, follow, insensitive, entry, directed_from, path),
-        None if insensitive => {
-            let lowercase = query.to_lowercase();
-
-            if lowercase == query {
-                Ok(None)
-            } else {
-                // A failure on this second try counts as no match
-                let retry =
-                    find_entry(source, follow, insensitive, &lowercase, directed_from, path);
-                Ok(retry.ok().flatten())
-            }
-        }
-        None => Ok(None),
-    };
-
-    path.pop();
-
-    result
 }
 
-/// Follows an entry's redirect, if it has one and `follow` is set. Otherwise
-/// the entry itself is the result.
+/// Finds the entry for a term.
 ///
-/// `path` holds the terms that led to the entry, the entry's own term included.
-fn follow_entry<'a, S: Searchable + ?Sized>(
+/// If a term has no entry and `steps.insensitive` is set, it is tried again
+/// in lowercase. From then on, a failure counts as no match.
+fn find_entry<'a, S: Searchable + ?Sized>(
     source: &'a S,
-    follow: bool,
-    insensitive: bool,
-    entry: S::Found<'a>,
-    directed_from: Option<S::Found<'a>>,
-    path: &mut Vec<String>,
+    query: &str,
+    steps: Steps,
 ) -> crate::Result<Option<LookupResult<S::Found<'a>>>> {
-    let redirect = if follow {
-        source.redirect(entry)?
+    let mut lowercased = false;
+    let result = follow_redirects(source, query, steps, &mut lowercased);
+
+    if lowercased {
+        Ok(result.ok().flatten())
     } else {
-        None
-    };
+        result
+    }
+}
 
-    let Some((target_term, target)) = redirect else {
-        return Ok(Some(LookupResult {
-            entry,
-            directed_from,
-        }));
-    };
+/// Goes from term to term, starting at `query`, until one has an entry that
+/// doesn't redirect anywhere. Without `steps.follow`, that is the first entry
+/// found.
+///
+/// Sets `lowercased` when a term was tried again in lowercase.
+fn follow_redirects<'a, S: Searchable + ?Sized>(
+    source: &'a S,
+    query: &str,
+    steps: Steps,
+    lowercased: &mut bool,
+) -> crate::Result<Option<LookupResult<S::Found<'a>>>> {
+    // The terms this lookup has been through, to notice a circle of redirects
+    let mut path: Vec<String> = Vec::new();
+    // The entry that the first redirect started from
+    let mut directed_from = None;
+    // The term to look at next, and its entry if a redirect already gave it
+    let mut term = query.to_string();
+    let mut known = None;
 
-    // Results name the entry that the first redirect started from
-    let directed_from = directed_from.or(Some(entry));
+    loop {
+        if path.contains(&term) {
+            path.push(term);
+            return Err(crate::Error::RedirectLoop(path.join(" -> ")));
+        }
 
-    // The target's entry isn't known, so look the term up
-    let Some(target) = target else {
-        return find_entry(
-            source,
-            follow,
-            insensitive,
-            target_term,
-            directed_from,
-            path,
-        );
-    };
+        let Some(entry) = known.take().or_else(|| source.find(&term)) else {
+            let lowercase = term.to_lowercase();
 
-    visit(path, target_term)?;
+            if !steps.insensitive || lowercase == term {
+                return Ok(None);
+            }
 
-    let result = follow_entry(source, follow, insensitive, target, directed_from, path);
+            *lowercased = true;
+            path.push(term);
+            term = lowercase;
+            continue;
+        };
 
-    path.pop();
+        let redirect = if steps.follow {
+            source.redirect(entry)?
+        } else {
+            None
+        };
 
-    result
+        let Some((target, target_entry)) = redirect else {
+            return Ok(Some(LookupResult {
+                entry,
+                directed_from,
+            }));
+        };
+
+        directed_from = directed_from.or(Some(entry));
+        path.push(term);
+        term = target.to_string();
+        known = target_entry;
+    }
 }
 
 /// Splits a query into the longest pieces that have entries, from left to
@@ -566,14 +550,9 @@ fn follow_entry<'a, S: Searchable + ?Sized>(
 fn split_query<'a, S: Searchable + ?Sized>(
     source: &'a S,
     query: &str,
-    options: &crate::split::SplitOptions,
+    threshold: usize,
+    steps: Steps,
 ) -> crate::Result<Vec<LookupResult<S::Found<'a>>>> {
-    let crate::split::SplitOptions {
-        threshold,
-        follow,
-        insensitive,
-    } = options;
-
     let chars: Vec<_> = query.chars().collect();
     let mut results = Vec::new();
     let mut start = 0;
@@ -581,15 +560,14 @@ fn split_query<'a, S: Searchable + ?Sized>(
 
     while start < end {
         let piece: String = chars[start..end].iter().collect();
-        let mut path = Vec::new();
 
-        match find_entry(source, *follow, *insensitive, &piece, None, &mut path)? {
+        match find_entry(source, &piece, steps)? {
             Some(result) => {
                 results.push(result);
                 start = end;
                 end = chars.len();
             }
-            None if end - start <= *threshold => {
+            None if end - start <= threshold => {
                 start = end;
                 end = chars.len();
             }
@@ -607,29 +585,33 @@ fn lookup_query<'a, S: Searchable + ?Sized>(
     query: &str,
     options: &LookupOptions,
 ) -> crate::Result<Vec<LookupResult<S::Found<'a>>>> {
-    let LookupOptions {
-        follow,
-        strategy,
-        insensitive,
-    } = options;
+    let steps = Steps {
+        follow: options.follow,
+        insensitive: options.insensitive,
+    };
 
-    let mut path = Vec::new();
-
-    if let Some(result) = find_entry(source, *follow, *insensitive, query, None, &mut path)? {
+    if let Some(result) = find_entry(source, query, steps)? {
         return Ok(vec![result]);
     }
 
-    match strategy {
+    match options.strategy {
         LookupStrategy::Exact => Ok(vec![]),
-        LookupStrategy::Split(min_length) => {
-            let split_options = crate::split::SplitOptions::default()
-                .threshold(*min_length)
-                .follow(*follow)
-                .insensitive(*insensitive);
-
-            split_query(source, query, &split_options)
-        }
+        LookupStrategy::Split(threshold) => split_query(source, query, threshold, steps),
     }
+}
+
+/// Splits one query, with the options of the public `split` methods.
+fn split_with_options<'a, S: Searchable + ?Sized>(
+    source: &'a S,
+    query: &str,
+    options: &crate::split::SplitOptions,
+) -> crate::Result<Vec<LookupResult<S::Found<'a>>>> {
+    let steps = Steps {
+        follow: options.follow,
+        insensitive: options.insensitive,
+    };
+
+    split_query(source, query, options.threshold, steps)
 }
 
 /// Runs one of the functions above over every query, in parallel, and
@@ -694,7 +676,9 @@ impl Dictionary {
         Query: AsRef<str> + Send + Sync,
         Options: AsRef<crate::split::SplitOptions> + Send + Sync,
     {
-        for_each_query(queries, |query| split_query(self, query, options.as_ref()))
+        for_each_query(queries, |query| {
+            split_with_options(self, query, options.as_ref())
+        })
     }
 }
 
@@ -749,7 +733,9 @@ impl ArchivedDictionary {
         Query: AsRef<str> + Send + Sync,
         Options: AsRef<crate::split::SplitOptions> + Send + Sync,
     {
-        let located = for_each_query(queries, |query| split_query(self, query, options.as_ref()))?;
+        let located = for_each_query(queries, |query| {
+            split_with_options(self, query, options.as_ref())
+        })?;
 
         deserialize_results(located)
     }
@@ -924,5 +910,31 @@ mod tests {
 
         assert_eq!(result.len(), 1);
         assert_eq!(result[0].entry.term, "target");
+    }
+
+    #[test]
+    fn a_failure_after_the_lowercase_retry_counts_as_no_match() {
+        // "LOOP1" has no entry, so it is tried again as "loop1", which leads
+        // in a circle
+        let xml = r#"
+        <dictionary>
+            <entry term="loop1" see="loop2" />
+            <entry term="loop2" see="loop1" />
+        </dictionary>
+        "#;
+
+        let dict = Dictionary::from_str(xml).unwrap();
+        let options = LookupOptions::default().follow(true).insensitive(true);
+
+        assert!(dict.lookup(&vec!["LOOP1"], &options).unwrap().is_empty());
+
+        let compiled = dict.build().unwrap();
+        let contents = compiled.contents().unwrap();
+
+        assert!(contents
+            .lookup(&vec!["LOOP1"], &options)
+            .unwrap()
+            .is_empty());
+        assert!(contents.lookup(&vec!["loop1"], &options).is_err());
     }
 }
