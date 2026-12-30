@@ -47,9 +47,7 @@ impl std::fmt::Debug for LocatedEntry<'_> {
 impl<'a> LocatedEntry<'a> {
     /// The name of the term that one of this entry's links points to.
     pub(crate) fn term_at(&self, link: &ArchivedEntryRef) -> Result<&'a str> {
-        self.position_at(link.distance())
-            .and_then(|position| self.dictionary.terms.get(position))
-            .ok_or_else(invalid_link)
+        self.name_at(link.distance()).ok_or_else(invalid_link)
     }
 
     /// Follows one of this entry's links to its entry, without looking the
@@ -64,6 +62,11 @@ impl<'a> LocatedEntry<'a> {
         let distance = isize::try_from(distance).ok()?;
         let position = self.position.checked_add_signed(distance)?;
         (position < self.dictionary.terms.len()).then_some(position)
+    }
+
+    /// The name of the term that is `distance` terms after this entry's.
+    fn name_at(&self, distance: i32) -> Option<&'a str> {
+        self.dictionary.terms.get(self.position_at(distance)?)
     }
 
     pub(crate) fn rank(&self) -> Option<u32> {
@@ -131,9 +134,7 @@ impl<E: Source> Resolving<E> for Names<'_> {
     }
 
     fn term(&self, distance: i32) -> std::result::Result<&str, E> {
-        let entry = &self.0;
-        let position = entry.position_at(distance);
-        match position.and_then(|position| entry.dictionary.terms.get(position)) {
+        match self.0.name_at(distance) {
             Some(term) => Ok(term),
             None => rkyv::rancor::fail!(InvalidLink),
         }
