@@ -1,10 +1,10 @@
 use indexmap::IndexSet;
 use serde::{Deserialize, Serialize};
 
-use std::str::FromStr;
+use std::{path::Path, str::FromStr};
 
+use super::validate::{duplicate_terms_message, repeated_terms};
 use super::{entry::Entry, id::ID};
-use crate::core::validate::{duplicate_terms_message, repeated_terms};
 
 pub type EntrySet = IndexSet<Entry>;
 
@@ -46,6 +46,11 @@ impl FromStr for Dictionary {
 }
 
 impl Dictionary {
+    /// Reads a dictionary from an XML file.
+    pub fn from_path<P: AsRef<Path>>(path: P) -> crate::Result<Self> {
+        Self::from_str(&crate::fs::read_to_string(path)?)
+    }
+
     pub(crate) fn iter_entries(&self) -> impl Iterator<Item = &Entry> {
         self.entries.iter()
     }

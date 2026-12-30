@@ -1,7 +1,7 @@
 use charabia::Segment;
 use rayon::prelude::*;
 
-use crate::lookup::{LookupOptions, LookupResult, LookupStrategy};
+use super::lookup::{LookupOptions, LookupResult, LookupStrategy};
 use crate::{
     archive::ArchivedDictionary,
     schema::{Dictionary, Entry},

@@ -35,7 +35,8 @@ use rkyv::{
     Archived, Place, SerializeUnsized,
 };
 
-use crate::{intern::Interning, schema::Entry};
+use super::intern::Interning;
+use crate::schema::Entry;
 
 /// A serializer that knows where every term is stored.
 pub trait Linking<E = <Self as Fallible>::Error> {

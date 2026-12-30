@@ -17,7 +17,7 @@ use rkyv::util::AlignedVec;
 
 use super::{access, serialize, ArchivedDictionary};
 use crate::{
-    lookup::LookupOptions,
+    query::lookup::LookupOptions,
     schema::{Dictionary, Entry},
     Error,
 };

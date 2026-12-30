@@ -87,7 +87,7 @@ impl<'a> EntryHandle<'a> {
     }
 
     #[cfg(feature = "search")]
-    pub(crate) fn preview(&self, options: crate::preview::PreviewOptions) -> String {
+    pub(crate) fn preview(&self, options: crate::format::preview::PreviewOptions) -> String {
         self.entry.preview(options)
     }
 
@@ -192,7 +192,7 @@ impl ArchivedDictionary {
     /// when the file is damaged.
     ///
     /// For case-insensitive matching and redirects, see the
-    /// [`lookup`](crate::core::lookup) module.
+    /// [`lookup`](crate::query::lookup) module.
     pub fn resolve(&self, term: &str) -> Result<Option<Entry>> {
         self.get_handle(term)
             .map(|entry| entry.deserialize())

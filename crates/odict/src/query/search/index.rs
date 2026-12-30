@@ -3,7 +3,7 @@ use tantivy::{doc, tokenizer::TextAnalyzer, Index};
 
 use crate::{
     archive::fingerprint, archive::ArchivedDictionary, config::DEFAULT_CONFIG_DIR,
-    preview::PreviewOptions, schema::Dictionary,
+    format::preview::PreviewOptions, schema::Dictionary,
 };
 
 use super::constants::{CUSTOM_TOKENIZER, DEFAULT_TOKENIZER};

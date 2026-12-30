@@ -2,7 +2,7 @@ use std::{path::Path, time::SystemTime};
 
 use crate::{
     config::DEFAULT_CONFIG_DIR,
-    download::{
+    remote::{
         constants::{DEFAULT_BASE_URL, DEFAULT_DICTIONARIES_DIR},
         metadata::{delete_metadata, get_metadata, set_metadata, DictionaryMetadata},
         options::{DownloadOptions, ProgressCallback},
@@ -349,8 +349,8 @@ impl OpenDictionary {
 mod tests {
     use std::fs;
 
-    use crate::download::options::DownloadOptions;
-    use crate::download::NetworkError;
+    use crate::remote::options::DownloadOptions;
+    use crate::remote::NetworkError;
 
     use super::*;
 
