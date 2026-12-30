@@ -26,7 +26,7 @@
 //! - **Link**: a `see`, `lemma` or form. It is stored as a distance: the
 //!   position of the term it names, minus the position of the entry that
 //!   holds it. See `links.rs` for how that is written and read.
-//! - **Located entry** (`LocatedEntry`): a stored entry together with its
+//! - **Handle** (`EntryHandle`): a stored entry together with its
 //!   position and its dictionary, which is what it takes to turn distances
 //!   back into names.
 
@@ -36,6 +36,6 @@ mod layout;
 pub(crate) mod links;
 mod terms;
 
-pub(crate) use entries::{deserialize_archived, LocatedEntry, StoredLink};
+pub(crate) use entries::{deserialize_archived, EntryHandle, StoredLink};
 pub(crate) use layout::{access, check_header, serialize};
 pub use layout::{ArchivedCompiled, ArchivedDictionary, Compiled, CompiledResolver};
