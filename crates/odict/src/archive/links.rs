@@ -1,44 +1,47 @@
 //! How the schema structs are archived inside a compiled dictionary.
 //!
-//! A compiled dictionary keeps every term once, in one list. The schema structs
-//! hold terms by name, so two of their fields are archived differently:
+//! A compiled dictionary keeps every term once, in one sorted list. The schema
+//! structs hold terms by name, so two of their fields are archived
+//! differently:
 //!
-//! - an entry's own term is not archived at all ([`Headword`]), because the
-//!   entry's place in the dictionary already says which term it is;
-//! - a reference to another term ([`AsLink`]) is archived as the distance to
-//!   that term.
+//! - An entry's own term is not archived at all. An entry sits in the slot of
+//!   its term, so its position already says which term it is.
+//! - A reference to another term (a `see`, a `lemma`, a form) is archived as a
+//!   distance: the position of the term it names, minus the position of the
+//!   entry that holds it. Related terms tend to be near each other in a
+//!   sorted list, so the distances are small numbers that repeat, which
+//!   compresses better than names or positions.
 //!
-//! Neither means anything without the dictionary, so both directions need
-//! help. The serializer has to know where each term is ([`Linking`]), and the
-//! deserializer has to turn positions back into names ([`Resolving`]).
+//! Neither means anything without the dictionary, so both directions need to
+//! be told where they are.
 //!
-//! Writing an entry goes in this order, which is why `term` has to be the
-//! first field of `Entry`:
+//! Writing: the entries are serialized one slot after another. Each comes
+//! with its position ([`AtPosition`]), which the serializer is given before
+//! any field of the entry is written ([`Linking::enter`]). Each reference in
+//! the entry ([`AsLink`]) then asks the serializer for the distance to the
+//! term it names ([`Linking::link`]).
 //!
-//! 1. [`Headword`], on the entry's `term`, writes nothing and calls
-//!    [`Linking::enter`], which remembers the position of that term.
-//! 2. Each [`AsLink`] in the rest of the entry calls [`Linking::link`], which
-//!    returns the position of the term it names minus the remembered one.
-//!
-//! Reading is the reverse: [`Resolving::headword`] gives the entry its term
-//! back, and [`Resolving::term`] turns each distance into a name.
+//! Reading: an entry is read through an `EntryHandle`, which knows its
+//! position. Each distance is added to that position and turned back into a
+//! name ([`Resolving::term`]), and the handle puts the entry's own term back.
 
 use core::{alloc::Layout, error::Error, fmt, ptr::NonNull};
 
 use rkyv::{
+    boxed::{ArchivedBox, BoxResolver},
     rancor::{fail, Fallible, Source, Strategy},
     ser::{sharing::SharingState, Allocator, Positional, Sharing, Writer},
     with::{ArchiveWith, DeserializeWith, SerializeWith},
-    Archived, Place,
+    Archived, Place, SerializeUnsized,
 };
 
-use crate::intern::Interning;
+use crate::{intern::Interning, schema::Entry};
 
 /// A serializer that knows where every term is stored.
 pub trait Linking<E = <Self as Fallible>::Error> {
-    /// Starts the entry for a term. Links are measured from it until the next
-    /// entry starts.
-    fn enter(&mut self, term: &str) -> Result<(), E>;
+    /// Starts the entry at a position. Links are measured from it until the
+    /// next entry starts.
+    fn enter(&mut self, position: u32);
 
     /// The distance from the current entry to a term.
     fn link(&mut self, term: &str) -> Result<i32, E>;
@@ -46,16 +49,13 @@ pub trait Linking<E = <Self as Fallible>::Error> {
 
 /// A deserializer that knows which entry it is reading.
 pub trait Resolving<E = <Self as Fallible>::Error> {
-    /// The term of the entry being read.
-    fn headword(&self) -> Result<&str, E>;
-
     /// The term at a distance from the entry being read.
     fn term(&self, distance: i32) -> Result<&str, E>;
 }
 
 impl<S: Linking<E> + ?Sized, E> Linking<E> for Strategy<S, E> {
-    fn enter(&mut self, term: &str) -> Result<(), E> {
-        S::enter(self, term)
+    fn enter(&mut self, position: u32) {
+        S::enter(self, position);
     }
 
     fn link(&mut self, term: &str) -> Result<i32, E> {
@@ -64,10 +64,6 @@ impl<S: Linking<E> + ?Sized, E> Linking<E> for Strategy<S, E> {
 }
 
 impl<D: Resolving<E> + ?Sized, E> Resolving<E> for Strategy<D, E> {
-    fn headword(&self) -> Result<&str, E> {
-        D::headword(self)
-    }
-
     fn term(&self, distance: i32) -> Result<&str, E> {
         D::term(self, distance)
     }
@@ -84,43 +80,43 @@ impl fmt::Display for InvalidLink {
 
 impl Error for InvalidLink {}
 
-/// Leaves an entry's term out of the archive, and tells the serializer that
-/// the links that follow start at this entry.
+/// Archives an entry that comes with its position, as the entry alone.
 ///
-/// The term has to be the first field of the entry, because fields are
-/// serialized in order.
+/// The position is only needed while writing: it is handed to the serializer
+/// before the entry's fields are, so that every link in the entry is measured
+/// from the right place. What is stored is the same as for a plain
+/// `&Entry`.
 #[derive(Debug)]
-pub struct Headword;
+pub struct AtPosition;
 
-impl ArchiveWith<String> for Headword {
-    type Archived = ();
-    type Resolver = ();
+impl ArchiveWith<(u32, &Entry)> for AtPosition {
+    type Archived = ArchivedBox<Archived<Entry>>;
+    type Resolver = BoxResolver;
 
-    fn resolve_with(_: &String, _: Self::Resolver, _: Place<Self::Archived>) {}
-}
-
-impl<S> SerializeWith<String, S> for Headword
-where
-    S: Linking + Fallible + ?Sized,
-{
-    fn serialize_with(term: &String, serializer: &mut S) -> Result<Self::Resolver, S::Error> {
-        serializer.enter(term)
+    fn resolve_with(
+        (_, entry): &(u32, &Entry),
+        resolver: Self::Resolver,
+        out: Place<Self::Archived>,
+    ) {
+        ArchivedBox::resolve_from_ref(*entry, resolver, out);
     }
 }
 
-impl<D> DeserializeWith<(), String, D> for Headword
+impl<S> SerializeWith<(u32, &Entry), S> for AtPosition
 where
-    D: Resolving + Fallible + ?Sized,
+    S: Linking + Fallible + ?Sized,
+    Entry: SerializeUnsized<S>,
 {
-    fn deserialize_with(_: &(), deserializer: &mut D) -> Result<String, D::Error> {
-        Ok(deserializer.headword()?.to_string())
+    fn serialize_with(
+        (position, entry): &(u32, &Entry),
+        serializer: &mut S,
+    ) -> Result<Self::Resolver, S::Error> {
+        serializer.enter(*position);
+        ArchivedBox::serialize_from_ref(*entry, serializer)
     }
 }
 
 /// Archives the name of a term as its distance from the entry that names it.
-///
-/// Related terms tend to be near each other in a dictionary, so distances
-/// repeat and compress better than positions.
 #[derive(Debug)]
 pub struct AsLink;
 
@@ -182,12 +178,8 @@ where
     F: FnMut(&str) -> Option<u32>,
     E: Source,
 {
-    fn enter(&mut self, term: &str) -> Result<(), E> {
-        match (self.position_of)(term) {
-            Some(position) => self.current_entry = position.into(),
-            None => fail!(InvalidLink),
-        }
-        Ok(())
+    fn enter(&mut self, position: u32) {
+        self.current_entry = position.into();
     }
 
     fn link(&mut self, term: &str) -> Result<i32, E> {

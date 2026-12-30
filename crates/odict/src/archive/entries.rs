@@ -104,9 +104,14 @@ impl<'a> EntryHandle<'a> {
         Ok((!term.is_empty()).then(|| (term, self.entry_at(link))))
     }
 
+    /// Copies the entry out of the file, complete: the stored fields, with
+    /// the names its links stand for, and its own term, which isn't stored.
     pub(crate) fn deserialize(&self) -> Result<Entry> {
-        deserialize_using::<Entry, _, rkyv::rancor::Error>(self.entry, &mut Names(*self))
-            .map_err(|e| Error::Deserialize(e.to_string()))
+        let mut entry =
+            deserialize_using::<Entry, _, rkyv::rancor::Error>(self.entry, &mut Names(*self))
+                .map_err(|e| Error::Deserialize(e.to_string()))?;
+        entry.term = self.term.to_owned();
+        Ok(entry)
     }
 
     /// Every link that starts at this entry: its `see`, then each sense's
@@ -138,14 +143,10 @@ pub(crate) enum StoredLink<'a> {
     Form(&'a ArchivedForm),
 }
 
-/// Gives an entry its names back when it is deserialized.
+/// Gives an entry's links their names back when it is deserialized.
 struct Names<'a>(EntryHandle<'a>);
 
 impl<E: Source> Resolving<E> for Names<'_> {
-    fn headword(&self) -> std::result::Result<&str, E> {
-        Ok(self.0.term)
-    }
-
     fn term(&self, distance: i32) -> std::result::Result<&str, E> {
         match self.0.name_at(distance) {
             Some(term) => Ok(term),

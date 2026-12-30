@@ -40,11 +40,10 @@ serializable! {
   #[derive(Default)]
   #[serde(rename = "entry")]
   pub struct Entry {
-    // This has to stay the first field: `Headword` marks where the entry's
-    // links start from. A compiled dictionary keeps the term in its list of
-    // terms and not in the entry.
+    // Not archived: a compiled dictionary keeps the term in its list of
+    // terms, and gives it back to an entry that is read from it.
     #[serde(rename = "@term")]
-    #[rkyv(with = crate::archive::links::Headword)]
+    #[rkyv(with = rkyv::with::Skip)]
     pub term: String,
 
     #[serde(rename = "@see")]

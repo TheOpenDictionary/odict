@@ -8,10 +8,14 @@ use rkyv::{
     api::serialize_using,
     ser::Serializer,
     util::{with_arena, AlignedVec},
-    with::{InlineAsBox, Map, MapNiche},
+    with::{Map, MapNiche},
 };
 
-use super::{fingerprint, links::LinkingAdapter, terms::Terms};
+use super::{
+    fingerprint,
+    links::{AtPosition, LinkingAdapter},
+    terms::Terms,
+};
 use crate::{
     intern::{Interner, InterningAdapter},
     schema::{Dictionary, Entry, ID},
@@ -38,8 +42,12 @@ pub struct Compiled<'a> {
     /// Every term, sorted: those with entries and the stubs.
     pub(crate) terms: Terms,
     /// The entry for each of `terms`, in the same order. Stubs have none.
-    #[rkyv(with = Map<MapNiche<InlineAsBox>>)]
-    pub(crate) entries: Vec<Option<&'a Entry>>,
+    ///
+    /// While compiling, an entry comes with its position, which is where its
+    /// links are measured from. The position isn't stored: in a file, it is
+    /// the index of the slot.
+    #[rkyv(with = Map<MapNiche<AtPosition>>)]
+    pub(crate) entries: Vec<Option<(u32, &'a Entry)>>,
 }
 
 /// A compiled dictionary, as it is stored.
@@ -60,17 +68,22 @@ fn sorted_terms(dictionary: &Dictionary) -> Vec<&str> {
 /// Serializes a dictionary as the content of an `.odict` file.
 pub(crate) fn serialize(dictionary: &Dictionary) -> Result<AlignedVec> {
     let sorted = sorted_terms(dictionary);
+    let terms = Terms::new(sorted.iter().copied())
+        .ok_or_else(|| Error::Other("the dictionary has too many terms".into()))?;
+    // One slot per term, stubs included, so that an entry's position is its
+    // term's. `Terms::new` has made sure that every position fits in a `u32`.
+    let entries = (0u32..)
+        .zip(&sorted)
+        .map(|(position, term)| Some((position, dictionary.entries.get(*term)?)))
+        .collect();
     let compiled = Compiled {
         id: dictionary.id.clone(),
         name: dictionary.name.clone(),
         fingerprint: fingerprint::of(dictionary)?,
-        terms: Terms::new(sorted.iter().copied())
-            .ok_or_else(|| Error::Other("the dictionary has too many terms".into()))?,
-        entries: sorted
-            .iter()
-            .map(|term| dictionary.entries.get(*term))
-            .collect(),
+        terms,
+        entries,
     };
+    // Where a link's target is. An entry's own position needs no search.
     let position_of = |term: &str| u32::try_from(sorted.binary_search(&term).ok()?).ok();
 
     let archive = with_arena(|arena| {
