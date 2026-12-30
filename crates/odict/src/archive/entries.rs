@@ -12,7 +12,7 @@ use super::{
     links::{invalid_link, LinkTargets},
 };
 use crate::{
-    schema::{ArchivedEntry, ArchivedEntryRef, ArchivedForm, Dictionary, Entry, EntrySet},
+    schema::{ArchivedEntry, ArchivedEntryRef, Dictionary, Entry, EntrySet},
     Error, Result,
 };
 
@@ -27,13 +27,19 @@ use crate::{
 /// This is private to the crate: everything public returns an [`Entry`]. Code
 /// in the crate that only needs a term, a rank or a link reads them from here,
 /// without deserializing the entry.
+///
+/// What every reader needs is here. A method that serves one feature is next
+/// to that feature: `redirect` in `core/lookup.rs`, `rank` in `core/rank.rs`,
+/// `preview` in `search/index.rs` and `links` in `relationships.rs`.
 #[derive(Clone, Copy)]
 pub(crate) struct EntryHandle<'a> {
     pub(crate) term: &'a str,
     dictionary: &'a ArchivedDictionary,
     /// Where the entry's term is among the dictionary's terms.
     position: usize,
-    entry: &'a ArchivedEntry,
+    /// The entry as it is stored. Its links are distances: resolve them
+    /// with the methods below.
+    pub(crate) entry: &'a ArchivedEntry,
 }
 
 impl std::fmt::Debug for EntryHandle<'_> {
@@ -82,28 +88,6 @@ impl<'a> EntryHandle<'a> {
         self.dictionary.terms.get(self.position_at(distance)?)
     }
 
-    pub(crate) fn rank(&self) -> Option<u32> {
-        self.entry.rank.as_ref().map(|rank| rank.to_native())
-    }
-
-    #[cfg(feature = "search")]
-    pub(crate) fn preview(&self, options: crate::preview::PreviewOptions) -> String {
-        self.entry.preview(options)
-    }
-
-    /// The term to continue with when following redirects, and its entry if
-    /// it has one.
-    pub(crate) fn redirect(&self) -> Result<Option<(&'a str, Option<EntryHandle<'a>>)>> {
-        let Some(link) = self.entry.see_also.as_ref() else {
-            return Ok(None);
-        };
-        if !self.entry.etymologies.is_empty() {
-            return Ok(None);
-        }
-        let term = self.term_at(link)?;
-        Ok((!term.is_empty()).then(|| (term, self.entry_at(link))))
-    }
-
     /// Copies the entry out of the file, complete: the stored fields, with
     /// the names its links stand for, and its own term, which isn't stored.
     pub(crate) fn deserialize(&self) -> Result<Entry> {
@@ -114,34 +98,6 @@ impl<'a> EntryHandle<'a> {
         entry.term = self.term.to_owned();
         Ok(entry)
     }
-
-    /// Every link that starts at this entry: its `see`, then each sense's
-    /// lemma and forms, in the order [`Entry::references`] lists them for an
-    /// entry that isn't compiled.
-    pub(crate) fn links(&self) -> Vec<(&'a ArchivedEntryRef, StoredLink<'a>)> {
-        let mut links = Vec::new();
-        if let Some(target) = self.entry.see_also.as_ref() {
-            links.push((target, StoredLink::Redirect));
-        }
-        let senses = self.entry.etymologies.iter().flat_map(|e| e.senses.iter());
-        for sense in senses {
-            if let Some(target) = sense.lemma.as_ref() {
-                links.push((target, StoredLink::Lemma));
-            }
-            for form in sense.forms.iter() {
-                links.push((&form.term, StoredLink::Form(form)));
-            }
-        }
-        links
-    }
-}
-
-/// The kind of a link in a compiled entry. It borrows the form it came from,
-/// so that listing links copies nothing.
-pub(crate) enum StoredLink<'a> {
-    Redirect,
-    Lemma,
-    Form(&'a ArchivedForm),
 }
 
 impl ArchivedDictionary {

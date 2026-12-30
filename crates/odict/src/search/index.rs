@@ -151,6 +151,13 @@ fn as_payload(fingerprint: u64) -> String {
     format!("{fingerprint:016x}")
 }
 
+impl crate::archive::EntryHandle<'_> {
+    /// The text that is indexed for the entry, read without deserializing it.
+    fn preview(&self, options: PreviewOptions) -> String {
+        self.entry.preview(options)
+    }
+}
+
 /// The fingerprint of the dictionary that an index was built from. `None`
 /// if it was built by a release that didn't record one.
 pub(super) fn indexed_fingerprint(index: &Index) -> Option<String> {

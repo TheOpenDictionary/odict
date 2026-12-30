@@ -53,7 +53,17 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
-use crate::schema::{ArchivedDictionary, Dictionary};
+use crate::{
+    archive::EntryHandle,
+    schema::{ArchivedDictionary, Dictionary},
+};
+
+impl EntryHandle<'_> {
+    /// The entry's rank, read without deserializing the entry.
+    fn rank(&self) -> Option<u32> {
+        self.entry.rank.as_ref().map(|rank| rank.to_native())
+    }
+}
 
 impl ArchivedDictionary {
     /// Create an iterator over all rank values in the compiled dictionary.
