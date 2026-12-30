@@ -32,7 +32,7 @@ pub(crate) struct EntryHandle<'a> {
     pub(crate) term: &'a str,
     dictionary: &'a ArchivedDictionary,
     /// Where the entry's term is among the dictionary's terms.
-    position: usize,
+    pub(super) position: usize,
     entry: &'a ArchivedEntry,
 }
 
@@ -60,7 +60,7 @@ impl<'a> EntryHandle<'a> {
 
     /// The position of the term that is `distance` terms after this entry's,
     /// if the dictionary has one there. Every link is resolved here.
-    fn position_at(&self, distance: i32) -> Option<usize> {
+    pub(super) fn position_at(&self, distance: i32) -> Option<usize> {
         let distance = isize::try_from(distance).ok()?;
         let position = self.position.checked_add_signed(distance)?;
         (position < self.dictionary.terms.len()).then_some(position)
@@ -143,7 +143,7 @@ impl<E: Source> Resolving<E> for Names<'_> {
     }
 }
 
-fn invalid_link() -> Error {
+pub(super) fn invalid_link() -> Error {
     Error::Other(InvalidLink.to_string())
 }
 
@@ -226,57 +226,6 @@ impl ArchivedDictionary {
     /// [`fingerprint`](super::fingerprint).
     pub(crate) fn fingerprint(&self) -> u64 {
         self.fingerprint.to_native()
-    }
-
-    /// Every entry that is connected to a term through links, in either
-    /// direction and over any number of steps. Returns `None` if the
-    /// dictionary doesn't mention the term.
-    ///
-    /// Files don't store incoming links, so this reads the whole dictionary.
-    pub(crate) fn connected_entries(&self, term: &str) -> Result<Option<Vec<EntryHandle<'_>>>> {
-        let Some(start) = self.terms.position(term) else {
-            return Ok(None);
-        };
-
-        let mut groups = Groups::new(self.terms.len());
-        for entry in self.iter_entries() {
-            for (link, _) in entry.links() {
-                let target = entry.position_at(link.distance());
-                groups.join(entry.position, target.ok_or_else(invalid_link)?);
-            }
-        }
-
-        let group = groups.find(start);
-        let connected = self
-            .iter_entries()
-            .filter(|entry| groups.find(entry.position) == group)
-            .collect();
-
-        Ok(Some(connected))
-    }
-}
-
-/// Connected groups of terms. Each term is known by its position, and each
-/// group by the position of one of its terms.
-struct Groups(Vec<usize>);
-
-impl Groups {
-    fn new(terms: usize) -> Self {
-        Self((0..terms).collect())
-    }
-
-    /// The position that identifies the group a term is in.
-    fn find(&mut self, mut term: usize) -> usize {
-        while self.0[term] != term {
-            self.0[term] = self.0[self.0[term]];
-            term = self.0[term];
-        }
-        term
-    }
-
-    fn join(&mut self, a: usize, b: usize) {
-        let (a, b) = (self.find(a), self.find(b));
-        self.0[a] = b;
     }
 }
 

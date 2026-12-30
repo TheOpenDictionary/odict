@@ -9,6 +9,7 @@
 //! - `links`: how an entry's term and its references are stored as
 //!   distances, and read back as names.
 //! - `entries`: reading entries from a compiled dictionary.
+//! - `connected`: finding the entries that links connect to a term.
 //! - `fingerprint`: the hash that ties a search index to the dictionary it
 //!   was built from.
 //!
@@ -30,6 +31,7 @@
 //!   position and its dictionary, which is what it takes to turn distances
 //!   back into names.
 
+mod connected;
 mod entries;
 pub(crate) mod fingerprint;
 mod layout;
