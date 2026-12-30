@@ -5,11 +5,11 @@
 //! public here returns an owned [`Entry`]. Inside the crate, a
 //! [`EntryHandle`] reads an entry in place.
 
-use rkyv::{api::deserialize_using, rancor::Source};
+use rkyv::api::deserialize_using;
 
 use super::{
     layout::ArchivedDictionary,
-    links::{InvalidLink, Resolving},
+    links::{invalid_link, LinkTargets},
 };
 use crate::{
     schema::{ArchivedEntry, ArchivedEntryRef, ArchivedForm, Dictionary, Entry, EntrySet},
@@ -78,7 +78,7 @@ impl<'a> EntryHandle<'a> {
     }
 
     /// The name of the term that is `distance` terms after this entry's.
-    fn name_at(&self, distance: i32) -> Option<&'a str> {
+    pub(super) fn name_at(&self, distance: i32) -> Option<&'a str> {
         self.dictionary.terms.get(self.position_at(distance)?)
     }
 
@@ -142,24 +142,6 @@ pub(crate) enum StoredLink<'a> {
     Redirect,
     Lemma,
     Form(&'a ArchivedForm),
-}
-
-/// The deserializer for an entry: it turns each link's stored distance back
-/// into the term the link points to. rkyv hands it to `AsLink` for every
-/// link in the entry.
-struct LinkTargets<'a>(EntryHandle<'a>);
-
-impl<E: Source> Resolving<E> for LinkTargets<'_> {
-    fn target(&self, distance: i32) -> std::result::Result<&str, E> {
-        match self.0.name_at(distance) {
-            Some(term) => Ok(term),
-            None => rkyv::rancor::fail!(InvalidLink),
-        }
-    }
-}
-
-pub(crate) fn invalid_link() -> Error {
-    Error::Other(InvalidLink.to_string())
 }
 
 impl ArchivedDictionary {

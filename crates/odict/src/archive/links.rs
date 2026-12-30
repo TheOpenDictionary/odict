@@ -23,7 +23,7 @@
 //!
 //! Reading: an entry is read through an `EntryHandle`, which knows its
 //! position. `EntryHandle::deserialize` hands rkyv a deserializer that
-//! wraps the handle (`LinkTargets`), and rkyv passes that deserializer to
+//! wraps the handle ([`LinkTargets`]), and rkyv passes that deserializer to
 //! every field as it rebuilds the entry. When it reaches a reference, it
 //! calls [`AsLink`]'s `deserialize_with` with the stored distance, which asks
 //! the deserializer for the term at that distance ([`Resolving::target`]).
@@ -39,7 +39,7 @@ use rkyv::{
     Archived, Place, SerializeUnsized,
 };
 
-use super::intern::Interning;
+use super::{entries::EntryHandle, intern::Interning};
 use crate::schema::Entry;
 
 /// A serializer that knows where every term is stored.
@@ -88,6 +88,12 @@ impl fmt::Display for InvalidLink {
 }
 
 impl Error for InvalidLink {}
+
+/// The error for a link that points outside the dictionary, for code that
+/// reads links without rkyv.
+pub(crate) fn invalid_link() -> crate::Error {
+    crate::Error::Other(InvalidLink.to_string())
+}
 
 /// Archives an entry that comes with its position, as the entry alone.
 ///
@@ -156,6 +162,21 @@ where
         deserializer: &mut D,
     ) -> Result<String, D::Error> {
         Ok(deserializer.target(distance.to_native())?.to_string())
+    }
+}
+
+/// The deserializer for an entry: it turns each link's stored distance back
+/// into the term the link points to. `EntryHandle::deserialize` creates one
+/// around the handle, and rkyv hands it to [`AsLink`] for every link in the
+/// entry.
+pub(crate) struct LinkTargets<'a>(pub(crate) EntryHandle<'a>);
+
+impl<E: Source> Resolving<E> for LinkTargets<'_> {
+    fn target(&self, distance: i32) -> Result<&str, E> {
+        match self.0.name_at(distance) {
+            Some(term) => Ok(term),
+            None => fail!(InvalidLink),
+        }
     }
 }
 
