@@ -106,7 +106,10 @@ use crate::{
 };
 
 use rayon::prelude::*;
-use std::marker::{Send, Sync};
+use std::{
+    borrow::Cow,
+    marker::{Send, Sync},
+};
 
 /// Strategy for matching query terms against dictionary entries.
 ///
@@ -458,74 +461,71 @@ impl Searchable for ArchivedDictionary {
     }
 }
 
-/// Which optional steps a lookup takes.
-#[derive(Clone, Copy)]
-struct Steps {
-    /// Follow redirects from the entry that is found.
-    follow: bool,
-    /// Try a term again in lowercase if it has no entry.
-    insensitive: bool,
-}
-
-/// Finds the entry for a term.
+/// Finds the entry for a term. This is the whole search for one term.
 ///
-/// If a term has no entry and `steps.insensitive` is set, it is tried again
-/// in lowercase. From then on, a failure counts as no match.
+/// It goes from term to term, starting at `query`, until one has an entry to
+/// return:
+///
+/// 1. A term that this search has already left means the redirects go in a
+///    circle, which is an error.
+/// 2. The term's entry is looked up, unless the redirect that led here
+///    already came with it.
+/// 3. If the term has no entry and `options.insensitive` is set, the search
+///    goes on with the term in lowercase. Otherwise there is no match.
+/// 4. If `options.follow` is set and the entry is a redirect, the search
+///    goes on with the term it redirects to. Otherwise the entry is the
+///    match.
+///
+/// A match says which entry the first redirect started from.
+///
+/// Once a term has been retried in lowercase, a failure counts as no match:
+/// the dictionary has no entry for what was asked, and the trouble a guess
+/// at another spelling runs into is not the caller's error.
 fn find_entry<'a, S: Searchable + ?Sized>(
     source: &'a S,
     query: &str,
-    steps: Steps,
+    options: &LookupOptions,
 ) -> crate::Result<Option<LookupResult<S::Found<'a>>>> {
-    let mut lowercased = false;
-    let result = follow_redirects(source, query, steps, &mut lowercased);
-
-    if lowercased {
-        Ok(result.ok().flatten())
-    } else {
-        result
-    }
-}
-
-/// Goes from term to term, starting at `query`, until one has an entry that
-/// doesn't redirect anywhere. Without `steps.follow`, that is the first entry
-/// found.
-///
-/// Sets `lowercased` when a term was tried again in lowercase.
-fn follow_redirects<'a, S: Searchable + ?Sized>(
-    source: &'a S,
-    query: &str,
-    steps: Steps,
-    lowercased: &mut bool,
-) -> crate::Result<Option<LookupResult<S::Found<'a>>>> {
-    // The terms this lookup has been through, to notice a circle of redirects
-    let mut path: Vec<String> = Vec::new();
+    // The terms this search has left, to notice a circle of redirects
+    let mut path: Vec<Cow<str>> = Vec::new();
     // The entry that the first redirect started from
     let mut directed_from = None;
     // The term to look at next, and its entry if a redirect already gave it
-    let mut term = query.to_string();
+    let mut term = Cow::Borrowed(query);
     let mut known = None;
+    // Whether a term has been retried in lowercase
+    let mut lowercased = false;
 
     loop {
+        let fail = move |error| if lowercased { Ok(None) } else { Err(error) };
+
         if path.contains(&term) {
             path.push(term);
-            return Err(crate::Error::RedirectLoop(path.join(" -> ")));
+            return fail(crate::Error::RedirectLoop(path.join(" -> ")));
         }
 
         let Some(entry) = known.take().or_else(|| source.find(&term)) else {
-            let lowercase = term.to_lowercase();
-
-            if !steps.insensitive || lowercase == term {
+            if !options.insensitive {
                 return Ok(None);
             }
 
-            *lowercased = true;
+            let lowercase = term.to_lowercase();
+
+            if lowercase == term {
+                return Ok(None);
+            }
+
+            lowercased = true;
             path.push(term);
-            term = lowercase;
+            term = Cow::Owned(lowercase);
             continue;
         };
 
-        let redirect = if steps.follow {
-            source.redirect(entry)?
+        let redirect = if options.follow {
+            match source.redirect(entry) {
+                Ok(redirect) => redirect,
+                Err(error) => return fail(error),
+            }
         } else {
             None
         };
@@ -539,7 +539,7 @@ fn follow_redirects<'a, S: Searchable + ?Sized>(
 
         directed_from = directed_from.or(Some(entry));
         path.push(term);
-        term = target.to_string();
+        term = Cow::Borrowed(target);
         known = target_entry;
     }
 }
@@ -551,7 +551,7 @@ fn split_query<'a, S: Searchable + ?Sized>(
     source: &'a S,
     query: &str,
     threshold: usize,
-    steps: Steps,
+    options: &LookupOptions,
 ) -> crate::Result<Vec<LookupResult<S::Found<'a>>>> {
     let chars: Vec<_> = query.chars().collect();
     let mut results = Vec::new();
@@ -561,7 +561,7 @@ fn split_query<'a, S: Searchable + ?Sized>(
     while start < end {
         let piece: String = chars[start..end].iter().collect();
 
-        match find_entry(source, &piece, steps)? {
+        match find_entry(source, &piece, options)? {
             Some(result) => {
                 results.push(result);
                 start = end;
@@ -585,18 +585,13 @@ fn lookup_query<'a, S: Searchable + ?Sized>(
     query: &str,
     options: &LookupOptions,
 ) -> crate::Result<Vec<LookupResult<S::Found<'a>>>> {
-    let steps = Steps {
-        follow: options.follow,
-        insensitive: options.insensitive,
-    };
-
-    if let Some(result) = find_entry(source, query, steps)? {
+    if let Some(result) = find_entry(source, query, options)? {
         return Ok(vec![result]);
     }
 
     match options.strategy {
         LookupStrategy::Exact => Ok(vec![]),
-        LookupStrategy::Split(threshold) => split_query(source, query, threshold, steps),
+        LookupStrategy::Split(threshold) => split_query(source, query, threshold, options),
     }
 }
 
@@ -606,12 +601,11 @@ fn split_with_options<'a, S: Searchable + ?Sized>(
     query: &str,
     options: &crate::split::SplitOptions,
 ) -> crate::Result<Vec<LookupResult<S::Found<'a>>>> {
-    let steps = Steps {
-        follow: options.follow,
-        insensitive: options.insensitive,
-    };
+    let lookup = LookupOptions::default()
+        .follow(options.follow)
+        .insensitive(options.insensitive);
 
-    split_query(source, query, options.threshold, steps)
+    split_query(source, query, options.threshold, &lookup)
 }
 
 /// Runs one of the functions above over every query, in parallel, and
