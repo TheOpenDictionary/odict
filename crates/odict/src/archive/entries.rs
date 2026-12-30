@@ -307,6 +307,18 @@ mod tests {
     }
 
     #[test]
+    fn a_dictionary_without_entries_compiles() {
+        let compiled = build("<dictionary></dictionary>");
+        let dictionary = compiled.contents().unwrap();
+
+        assert_eq!(dictionary.entry_count(), 0);
+        assert_eq!(dictionary.entries().count(), 0);
+        assert!(dictionary.lexicon().is_empty());
+        assert!(dictionary.resolve("anything").unwrap().is_none());
+        assert!(dictionary.deserialize().unwrap().entries.is_empty());
+    }
+
+    #[test]
     fn terms_are_stored_once() {
         let compiled = Dictionary::from_str(
             r#"<dictionary>

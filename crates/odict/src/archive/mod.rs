@@ -31,6 +31,8 @@
 //!   position and its dictionary, which is what it takes to turn distances
 //!   back into names.
 
+#[cfg(test)]
+mod compatibility;
 mod entries;
 pub(crate) mod fingerprint;
 mod layout;

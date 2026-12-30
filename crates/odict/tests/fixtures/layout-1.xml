@@ -1,0 +1,102 @@
+<dictionary id="6f1c2d3e-4a5b-4c6d-8e7f-0123456789ab" name="Layout 1 fixture">
+  <entry term="sprint" see="run" />
+  <entry term="dash" see="sprint" />
+  <entry term="zebra" rank="7">
+    <ety>
+      <sense pos="n">
+        <definition value="A striped animal" />
+      </sense>
+    </ety>
+  </entry>
+  <entry term="run" rank="100">
+    <pronunciation kind="ipa" value="ɹʌn" />
+    <ety description="From Old English rinnan">
+      <sense pos="v" lemma="move">
+        <group description="Motion">
+          <definition value="To move quickly on foot">
+            <example value="The dog runs after the cat." />
+            <note value="Usually intransitive">
+              <example value="She ran." />
+            </note>
+          </definition>
+          <definition value="To flow" />
+        </group>
+        <form term="ran" kind="inflection">
+          <tag>past</tag>
+        </form>
+        <form term="running" kind="inflection">
+          <tag>present</tag>
+          <tag>participle</tag>
+        </form>
+        <form term="runs" />
+      </sense>
+      <sense pos="n" lemma="run">
+        <definition value="An act of running" />
+        <form term="runs" kind="plural" />
+      </sense>
+    </ety>
+    <ety description="A second origin">
+      <sense pos="n">
+        <definition value="A shared definition" />
+      </sense>
+    </ety>
+  </entry>
+  <entry term="Run">
+    <ety>
+      <sense pos="n">
+        <definition value="A proper noun" />
+      </sense>
+    </ety>
+  </entry>
+  <entry term="ran" see="run">
+    <ety>
+      <sense pos="v" lemma="run">
+        <definition value="Past tense of run" />
+      </sense>
+    </ety>
+  </entry>
+  <entry term="runner">
+    <ety>
+      <sense pos="n" lemma="run">
+        <definition value="A shared definition" />
+        <form term="runners" kind="plural" />
+      </sense>
+    </ety>
+  </entry>
+  <entry term="runners" see="runner" />
+  <entry term="move">
+    <ety>
+      <sense pos="v">
+        <definition value="To change position" />
+      </sense>
+    </ety>
+  </entry>
+  <entry term="aardvark" see="zebra" />
+  <entry term="lost" see="missing" />
+  <entry term="cycle-a" see="cycle-b" />
+  <entry term="cycle-b" see="cycle-a" />
+  <entry term="über" rank="3">
+    <ety>
+      <sense pos="adv" lemma="日本語">
+        <definition value="Above" />
+        <form term="naïve" />
+      </sense>
+    </ety>
+  </entry>
+  <entry term="日本語">
+    <ety>
+      <sense pos="n">
+        <definition value="The Japanese language" />
+      </sense>
+    </ety>
+  </entry>
+  <entry term="éclair" see="café" />
+  <entry term="café">
+    <ety>
+      <sense pos="n">
+        <definition value="A coffee house" />
+      </sense>
+    </ety>
+  </entry>
+  <entry term="long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-long-term" see="aardvark" />
+</dictionary>
