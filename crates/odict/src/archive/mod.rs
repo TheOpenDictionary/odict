@@ -72,6 +72,7 @@ mod layout;
 pub(crate) mod links;
 mod terms;
 
-pub(crate) use entries::{deserialize_archived, invalid_link, EntryHandle, StoredLink};
+pub(crate) use entries::{deserialize_archived, EntryHandle, StoredLink};
 pub(crate) use layout::{access, check_header, serialize};
 pub use layout::{ArchivedCompiled, ArchivedDictionary, Compiled, CompiledResolver};
+pub(crate) use links::invalid_link;
