@@ -22,8 +22,12 @@
 //! term it names ([`Linking::link`]).
 //!
 //! Reading: an entry is read through an `EntryHandle`, which knows its
-//! position. Each distance is added to that position and turned back into a
-//! name ([`Resolving::term`]), and the handle puts the entry's own term back.
+//! position. `EntryHandle::deserialize` hands rkyv a deserializer that
+//! wraps the handle (`LinkTargets`), and rkyv passes that deserializer to
+//! every field as it rebuilds the entry. When it reaches a reference, it
+//! calls [`AsLink`]'s `deserialize_with` with the stored distance, which asks
+//! the deserializer for the term at that distance ([`Resolving::target`]).
+//! The entry's own term is not part of this: the handle sets it afterwards.
 
 use core::{alloc::Layout, error::Error, fmt, ptr::NonNull};
 
@@ -49,10 +53,14 @@ pub trait Linking<E = <Self as Fallible>::Error> {
 
 /// A deserializer that knows which entry it is reading.
 pub trait Resolving<E = <Self as Fallible>::Error> {
-    /// The term at a distance from the entry being read.
-    fn term(&self, distance: i32) -> Result<&str, E>;
+    /// The term that a link points to: the one at this distance from the
+    /// entry being read.
+    fn target(&self, distance: i32) -> Result<&str, E>;
 }
 
+// rkyv wraps a serializer or deserializer in a `Strategy` before it passes it
+// to the fields. These two impls let the adapters below call through that
+// wrapper to the one this crate supplied.
 impl<S: Linking<E> + ?Sized, E> Linking<E> for Strategy<S, E> {
     fn enter(&mut self, position: u32) {
         S::enter(self, position);
@@ -64,8 +72,8 @@ impl<S: Linking<E> + ?Sized, E> Linking<E> for Strategy<S, E> {
 }
 
 impl<D: Resolving<E> + ?Sized, E> Resolving<E> for Strategy<D, E> {
-    fn term(&self, distance: i32) -> Result<&str, E> {
-        D::term(self, distance)
+    fn target(&self, distance: i32) -> Result<&str, E> {
+        D::target(self, distance)
     }
 }
 
@@ -146,7 +154,7 @@ where
         distance: &Archived<i32>,
         deserializer: &mut D,
     ) -> Result<String, D::Error> {
-        Ok(deserializer.term(distance.to_native())?.to_string())
+        Ok(deserializer.target(distance.to_native())?.to_string())
     }
 }
 
