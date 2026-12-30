@@ -1,103 +1,75 @@
-//! Advanced dictionary lookup operations for ODict.
+//! Looking terms up in a dictionary.
 //!
-//! This module provides sophisticated search capabilities over dictionaries with
-//! configurable matching strategies, redirect following via see_also links, and
-//! case-insensitive fallback options. It supports both single and batch lookups
-//! with parallel processing for optimal performance.
+//! A lookup takes a batch of queries and returns the entries that match
+//! them. Each query is searched on its own, and the batch is spread over the
+//! available threads:
 //!
-//! # Overview
+//! 1. The query is matched whole against the dictionary's terms.
+//! 2. With [`LookupOptions::insensitive`], a term that has no entry is tried
+//!    again in lowercase.
+//! 3. With [`LookupOptions::follow`], an entry that only points to another
+//!    term (it has a `see` and no etymologies of its own) is replaced by the
+//!    entry it points to, through as many redirects as it takes. The match
+//!    says which entry it was directed from. Redirects that go in a circle
+//!    are an error, [`Error::RedirectLoop`](crate::Error::RedirectLoop).
+//! 4. With [`LookupStrategy::Split`], a query that matched nothing whole is
+//!    split into the longest pieces that do have entries.
 //!
-//! The lookup system offers multiple layers of functionality:
+//! # The two kinds of dictionary
 //!
-//! ## Matching Strategies
-//! - **Exact matching**: Direct term-to-entry mapping
-//! - **Split strategy**: Progressive substring matching for compound terms
+//! The same search runs on both, and what differs is how a term is found and
+//! what a match holds:
 //!
-//! ## Advanced Features
-//! - **Redirect following**: Automatic traversal of see_also links with cycle protection
-//! - **Case-insensitive fallback**: Automatic retry with lowercase when exact match fails
-//! - **Parallel processing**: Concurrent lookup of multiple queries for performance
-//! - **Configurable limits**: Control redirect depth and matching behavior
-//!
-//! ## Performance Characteristics
-//! - Single lookups: O(1) average case for exact matches
-//! - Split strategy: O(n²) worst case where n is query length
-//! - Parallel lookups: Scales with available CPU cores
-//! - Memory efficient: Zero-copy results with lifetime management
+//! - A [`Dictionary`] has its entries in memory, in a set that is hashed by
+//!   term. Finding a term is one hash lookup, and a match borrows its entry:
+//!   [`LookupResult<&Entry>`](LookupResult).
+//! - A compiled [`ArchivedDictionary`] reads from the bytes of a file, where
+//!   the terms are sorted. Finding a term is a binary search over blocks of
+//!   terms, so it takes O(log n) comparisons. A redirect is stored as a link
+//!   to its target, which is followed without another search. While the
+//!   search runs, a match is a handle that reads the stored entry in place.
+//!   Handles are private to the crate: once every query is done, the matches
+//!   are copied out, and the result is an owned
+//!   [`LookupResult<Entry>`](LookupResult).
 //!
 //! # Examples
 //!
-//! ## Basic Exact Lookup
+//! ## An exact lookup
 //!
-//! ```rust
-//! use odict::{OpenDictionary, LookupOptions};
+//! ```rust,no_run
+//! use odict::{lookup::LookupOptions, OpenDictionary};
 //!
-//! let dict = OpenDictionary::from_path("dictionary.odict")?;
-//! let archived = dict.contents()?;
+//! let file = OpenDictionary::from_path("dictionary.odict")?;
+//! let dictionary = file.contents()?;
 //!
-//! let queries = vec!["hello"];
-//! let results = archived.lookup(&queries, LookupOptions::default())?;
-//!
-//! for result in results {
-//!     println!("Found: {}", result.entry.term.as_str());
+//! for result in dictionary.lookup(&vec!["hello"], LookupOptions::default())? {
+//!     println!("Found: {}", result.entry.term);
 //! }
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 //!
-//! ## Advanced Lookup with Options
+//! ## Case, redirects and splitting
 //!
-//! ```rust
-//! use odict::{OpenDictionary, LookupOptions, LookupStrategy};
+//! ```rust,no_run
+//! use odict::{
+//!     lookup::{LookupOptions, LookupStrategy},
+//!     OpenDictionary,
+//! };
 //!
-//! let dict = OpenDictionary::from_path("dictionary.odict")?;
-//! let archived = dict.contents()?;
+//! let file = OpenDictionary::from_path("dictionary.odict")?;
+//! let dictionary = file.contents()?;
 //!
 //! let options = LookupOptions::default()
-//!     .insensitive(true)           // Enable case-insensitive fallback
-//!     .follow(3)                   // Follow up to 3 redirects
-//!     .strategy(LookupStrategy::Split(2)); // Split to minimum 2 chars
+//!     .insensitive(true) // try "Hello" again as "hello"
+//!     .follow(true) // go from "ran" to "run"
+//!     .strategy(LookupStrategy::Split(2)); // "catdog" gives "cat" and "dog"
 //!
-//! let queries = vec!["Hello", "compound-word"];
-//! let results = archived.lookup(&queries, options)?;
-//! # Ok::<(), Box<dyn std::error::Error>>(())
-//! ```
-//!
-//! ## Handling Redirects
-//!
-//! ```rust
-//! use odict::{OpenDictionary, LookupOptions};
-//!
-//! let dict = OpenDictionary::from_path("dictionary.odict")?;
-//! let archived = dict.contents()?;
-//!
-//! let options = LookupOptions::default().follow(5);
-//! let queries = vec!["abbreviation"]; // Might redirect to full form
-//! let results = archived.lookup(&queries, options)?;
-//!
-//! for result in results {
-//!     if let Some(redirect_from) = result.directed_from {
-//!         println!("'{}' redirected from '{}'",
-//!                  result.entry.term.as_str(),
-//!                  redirect_from.term.as_str());
+//! for result in dictionary.lookup(&vec!["Hello", "ran", "catdog"], options)? {
+//!     match result.directed_from {
+//!         Some(origin) => println!("{} (from {})", result.entry.term, origin.term),
+//!         None => println!("{}", result.entry.term),
 //!     }
 //! }
-//! # Ok::<(), Box<dyn std::error::Error>>(())
-//! ```
-//!
-//! ## Split Strategy for Compound Terms
-//!
-//! ```rust
-//! use odict::{OpenDictionary, LookupOptions, LookupStrategy};
-//!
-//! let dict = OpenDictionary::from_path("dictionary.odict")?;
-//! let archived = dict.contents()?;
-//!
-//! // This will try "compound-word", then "compound", then "word"
-//! let options = LookupOptions::default()
-//!     .strategy(LookupStrategy::Split(3)); // Minimum 3 characters
-//!
-//! let queries = vec!["compound-word"];
-//! let results = archived.lookup(&queries, options)?;
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 use crate::{
@@ -111,111 +83,57 @@ use std::{
     marker::{Send, Sync},
 };
 
-/// Strategy for matching query terms against dictionary entries.
-///
-/// This enum defines the different approaches available for finding matches
-/// when performing dictionary lookups. Each strategy has different performance
-/// characteristics and use cases.
+/// What a lookup does with a query that matches no term whole.
 #[derive(Debug, PartialEq, Clone)]
 pub enum LookupStrategy {
-    /// Match queries exactly against entry terms.
-    ///
-    /// This is the fastest strategy, performing direct hash map lookups.
-    /// It requires the query to exactly match an entry term (case-sensitive
-    /// unless the `insensitive` option is enabled).
-    ///
-    /// **Performance**: O(1) average case
-    /// **Use case**: When you know the exact term you're looking for
-    ///
-    /// # Examples
-    ///
-    /// ```rust
-    /// use odict::{LookupStrategy, LookupOptions};
-    ///
-    /// let options = LookupOptions::default()
-    ///     .strategy(LookupStrategy::Exact);
-    /// ```
+    /// Only match a query whole. A query that isn't a term (or, with
+    /// [`LookupOptions::insensitive`], isn't one in lowercase either) has no
+    /// match.
     Exact,
 
-    /// Split the query into progressively smaller substrings down to `min_length`,
-    /// attempting to match each substring from left to right.
+    /// Split a query that matches nothing whole into the longest pieces that
+    /// have entries, from left to right.
     ///
-    /// This strategy is useful for compound words or when you want to find
-    /// partial matches. It starts with the full query and progressively
-    /// shortens it from the right until a match is found or the minimum
-    /// length is reached.
+    /// The number is a length in characters: a piece that has no entry and is
+    /// no longer than this is skipped. For "catdog" with `Split(2)`, the
+    /// lookup tries "catdog", "catdo", "catd" and finds "cat", then goes on
+    /// with "dog".
     ///
-    /// **Performance**: O(n²) worst case where n is query length
-    /// **Use case**: Compound words, partial matching, morphological analysis
-    ///
-    /// # Algorithm
-    ///
-    /// For a query "compound-word" with min_length=3:
-    /// 1. Try "compound-word" (full query)
-    /// 2. Try "compound-wor", "compound-wo", etc.
-    /// 3. Try "compound" (if found, move to next segment)
-    /// 4. Try "word", "wor" (down to min_length)
-    ///
-    /// # Examples
+    /// Each piece that is tried is a search of its own, so this takes up to
+    /// n² searches for a query of n characters.
     ///
     /// ```rust
-    /// use odict::{LookupStrategy, LookupOptions};
+    /// use odict::lookup::{LookupOptions, LookupStrategy};
     ///
-    /// // Split down to minimum 3 characters
-    /// let options = LookupOptions::default()
-    ///     .strategy(LookupStrategy::Split(3));
+    /// let options = LookupOptions::default().strategy(LookupStrategy::Split(2));
     /// ```
     Split(usize),
 }
 
-/// Configuration options for dictionary lookup operations.
-///
-/// This struct provides fine-grained control over lookup behavior, including
-/// redirect following, matching strategies, and case sensitivity. All options
-/// have sensible defaults for common use cases.
-///
-/// # Default Behavior
-///
-/// - **No redirect following**: Prevents infinite loops and improves performance
-/// - **Exact matching**: Most predictable and fastest lookup strategy
-/// - **Case-sensitive search**: Preserves linguistic distinctions
-///
-/// # Examples
-///
-/// ## Basic Usage
+/// How a lookup treats each query. By default, a query has to match a term
+/// exactly, and the entry of that term is returned as it is.
 ///
 /// ```rust
-/// use odict::LookupOptions;
-///
-/// // Use all defaults
-/// let options = LookupOptions::default();
-/// ```
-///
-/// ## Custom Configuration
-///
-/// ```rust
-/// use odict::{LookupOptions, LookupStrategy};
+/// use odict::lookup::{LookupOptions, LookupStrategy};
 ///
 /// let options = LookupOptions::default()
-///     .follow(5)                           // Follow up to 5 redirects
-///     .insensitive(true)                   // Enable case-insensitive fallback
-///     .strategy(LookupStrategy::Split(2)); // Split strategy with min length 2
+///     .follow(true)
+///     .insensitive(true)
+///     .strategy(LookupStrategy::Split(2));
 /// ```
 #[derive(Debug, Clone)]
 pub struct LookupOptions {
-    /// Whether to follow see_also links until finding an entry with etymologies.
+    /// Whether to go on from an entry that only points to another term (it
+    /// has a `see` and no etymologies) to the entry it points to.
     pub follow: bool,
+
+    /// What to do with a query that matches no term whole.
     pub strategy: LookupStrategy,
 
-    /// Whether to fall back to case-insensitive search if exact match fails.
+    /// Whether to try a term that has no entry again in lowercase.
     ///
-    /// When enabled, if an exact (case-sensitive) match fails, the system
-    /// will automatically retry with a lowercase version of the query.
-    /// This is useful for handling user input that may have incorrect
-    /// capitalization.
-    ///
-    /// **Note**: The fallback only occurs if the lowercase version differs
-    /// from the original query, preventing unnecessary duplicate lookups.
+    /// An exact match always wins: "Run" finds the entry "Run" if there is
+    /// one, and the entry "run" only if there isn't.
     pub insensitive: bool,
 }
 
@@ -226,26 +144,16 @@ impl AsRef<LookupOptions> for LookupOptions {
 }
 
 impl Default for LookupOptions {
-    /// Construct default lookup options with safe, predictable settings.
-    ///
-    /// The default configuration prioritizes safety and performance:
-    /// - **No redirect following**: Prevents infinite loops and improves performance
-    /// - **Exact matching strategy**: Most predictable and fastest lookup method
-    /// - **Case-sensitive search**: Preserves linguistic distinctions
-    ///
-    /// # Returns
-    ///
-    /// A new `LookupOptions` instance with default settings.
-    ///
-    /// # Examples
+    /// Exact matches only: no redirects are followed, queries aren't split,
+    /// and case matters.
     ///
     /// ```rust
-    /// use odict::LookupOptions;
+    /// use odict::lookup::{LookupOptions, LookupStrategy};
     ///
     /// let options = LookupOptions::default();
-    /// assert_eq!(options.follow, None);
-    /// assert_eq!(options.strategy, odict::LookupStrategy::Exact);
-    /// assert_eq!(options.insensitive, false);
+    /// assert!(!options.follow);
+    /// assert_eq!(options.strategy, LookupStrategy::Exact);
+    /// assert!(!options.insensitive);
     /// ```
     fn default() -> Self {
         Self {
@@ -257,146 +165,51 @@ impl Default for LookupOptions {
 }
 
 impl LookupOptions {
+    /// Sets whether redirects are followed. See [`LookupOptions::follow`].
     pub fn follow(mut self, follow: bool) -> Self {
         self.follow = follow;
         self
     }
 
-    /// Set the matching strategy for query processing.
-    ///
-    /// The strategy determines how queries are matched against dictionary entries.
-    /// Different strategies have different performance characteristics and use cases.
-    ///
-    /// # Arguments
-    ///
-    /// * `strategy` - The [`LookupStrategy`] to use for matching
-    ///
-    /// # Examples
-    ///
-    /// ```rust
-    /// use odict::{LookupOptions, LookupStrategy};
-    ///
-    /// // Use exact matching (fastest)
-    /// let exact = LookupOptions::default()
-    ///     .strategy(LookupStrategy::Exact);
-    ///
-    /// // Use split strategy for compound words
-    /// let split = LookupOptions::default()
-    ///     .strategy(LookupStrategy::Split(3));
-    /// ```
+    /// Sets what happens to a query that matches no term whole.
     pub fn strategy(mut self, strategy: LookupStrategy) -> Self {
         self.strategy = strategy;
         self
     }
 
-    /// Enable or disable case-insensitive fallback matching.
-    ///
-    /// When enabled, if an exact (case-sensitive) match fails, the system
-    /// automatically retries with a lowercase version of the query. This is
-    /// useful for handling user input with incorrect capitalization.
-    ///
-    /// # Arguments
-    ///
-    /// * `insensitive` - Whether to enable case-insensitive fallback
-    ///
-    /// # Performance Impact
-    ///
-    /// - Minimal impact when exact matches succeed
-    /// - Adds one additional lookup when exact match fails and query contains uppercase
-    /// - No additional lookup if the query is already lowercase
-    ///
-    /// # Examples
-    ///
-    /// ```rust
-    /// use odict::LookupOptions;
-    ///
-    /// // Enable case-insensitive fallback
-    /// let options = LookupOptions::default().insensitive(true);
-    ///
-    /// // This will try "Hello" first, then "hello" if not found
-    /// // let results = dict.lookup(&["Hello"], options)?;
-    /// ```
+    /// Sets whether a term without an entry is tried again in lowercase. See
+    /// [`LookupOptions::insensitive`].
     pub fn insensitive(mut self, insensitive: bool) -> Self {
         self.insensitive = insensitive;
         self
     }
 }
 
-/// Result of a dictionary lookup operation.
+/// One match of a lookup.
 ///
-/// This struct encapsulates the result of a successful lookup, including
-/// the matched entry and optional redirect information. It provides context
-/// about how the match was found, which is useful for understanding the
-/// lookup path and handling redirects.
-///
-/// # Generic Parameter
-///
-/// * `E` - The entry type: `&Entry` for a [`Dictionary`], and an owned
-///   [`Entry`] for a compiled dictionary
-///
-/// # Examples
-///
-/// ## Basic Usage
+/// `E` is how the entry is held: `&Entry`, borrowed from a [`Dictionary`], or
+/// an owned [`Entry`] from a compiled dictionary.
 ///
 /// ```rust
-/// use odict::{OpenDictionary, LookupOptions};
+/// use odict::{lookup::LookupResult, schema::Entry};
 ///
-/// let dict = OpenDictionary::from_path("dictionary.odict")?;
-/// let archived = dict.contents()?;
-/// let queries = vec!["hello"];
-/// let results = archived.lookup(&queries, LookupOptions::default())?;
-///
-/// for result in results {
-///     println!("Found: {}", result.entry.term.as_str());
-///
-///     if let Some(redirect_from) = result.directed_from {
-///         println!("  (redirected from: {})", redirect_from.term.as_str());
+/// fn describe(result: &LookupResult<Entry>) -> String {
+///     match &result.directed_from {
+///         Some(origin) => format!("{} (from {})", result.entry.term, origin.term),
+///         None => result.entry.term.clone(),
 ///     }
 /// }
-/// # Ok::<(), Box<dyn std::error::Error>>(())
-/// ```
-///
-/// ## Checking for Redirects
-///
-/// ```rust
-/// use odict::{OpenDictionary, LookupOptions};
-///
-/// # fn example(results: Vec<odict::LookupResult<odict::schema::Entry>>) {
-/// for result in results {
-///     match result.directed_from {
-///         Some(original) => {
-///             println!("'{}' is an alias for '{}'",
-///                      original.term.as_str(),
-///                      result.entry.term.as_str());
-///         }
-///         None => {
-///             println!("Direct match: {}", result.entry.term.as_str());
-///         }
-///     }
-/// }
-/// # }
 /// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct LookupResult<E> {
-    /// The matched dictionary entry.
-    ///
-    /// This is the final entry that was found, either through direct matching
-    /// or by following redirects. It contains all the linguistic data
-    /// (definitions, etymologies, pronunciations, etc.) for the term.
+    /// The entry that matched. If redirects were followed, this is the entry
+    /// at the end of them.
     pub entry: E,
 
-    /// The entry that originally directed to this match via see_also links.
-    ///
-    /// This field is `Some(entry)` when the result was found by following
-    /// a redirect chain, containing the entry that started the redirect.
-    /// It's `None` for direct matches without any redirects.
-    ///
-    /// # Use Cases
-    ///
-    /// - Displaying "redirected from" information to users
-    /// - Understanding alias relationships in the dictionary
-    /// - Debugging lookup paths and redirect chains
-    /// - Analytics on which redirects are commonly followed
+    /// The entry that the query found first, if it redirected to `entry`.
+    /// Through several redirects, this stays the first one: looking up
+    /// "dash", which points to "sprint", which points to "run", gives the
+    /// entry "run", directed from "dash".
     pub directed_from: Option<E>,
 }
 
@@ -636,7 +449,10 @@ impl Dictionary {
     /// # Examples
     ///
     /// ```rust
-    /// use odict::{Dictionary, LookupOptions, LookupStrategy};
+    /// use odict::{
+    ///     lookup::{LookupOptions, LookupStrategy},
+    ///     schema::Dictionary,
+    /// };
     /// # fn demo(dict: &Dictionary) -> odict::Result<()> {
     /// let queries = vec!["hello", "world"];
     /// let options = LookupOptions::default()
@@ -686,8 +502,11 @@ impl ArchivedDictionary {
     /// # Examples
     ///
     /// ```rust
-    /// use odict::{OpenDictionary, LookupOptions, LookupStrategy};
-    /// # fn demo(dict: &odict::OpenDictionary) -> odict::Result<()> {
+    /// use odict::{
+    ///     lookup::{LookupOptions, LookupStrategy},
+    ///     OpenDictionary,
+    /// };
+    /// # fn demo(dict: &OpenDictionary) -> odict::Result<()> {
     /// let archived = dict.contents()?;
     /// let queries = vec!["hello", "world"];
     /// let options = LookupOptions::default()

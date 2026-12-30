@@ -51,7 +51,7 @@
 //! // Advanced lookup with options
 //! let options = LookupOptions::default()
 //!     .insensitive(true)
-//!     .follow(5)
+//!     .follow(true)
 //!     .strategy(LookupStrategy::Split(2));
 //! let results = archived.lookup(&queries, options)?;
 //! # Ok::<(), Box<dyn std::error::Error>>(())

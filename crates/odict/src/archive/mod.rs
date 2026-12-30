@@ -13,23 +13,56 @@
 //! - `fingerprint`: the hash that ties a search index to the dictionary it
 //!   was built from.
 //!
-//! The words these modules use:
+//! # The words these modules use
 //!
 //! - **Term**: a headword, or a word that an entry refers to. Every term is
 //!   stored once, in `Compiled::terms`, sorted.
 //! - **Position**: where a term is in that sorted list. Terms are found by
 //!   name with a binary search, and by position directly.
-//! - **Entry**: what the dictionary says about a term. `Compiled::entries`
-//!   has one slot per term, in the same order as the terms, so a term and its
-//!   entry share a position.
+//! - **Entry**: what the dictionary says about a term.
+//! - **Entry slot**: `Compiled::entries` has one slot per term, in the order
+//!   of the terms. A term and its entry share a position, so nothing has to
+//!   record which entry belongs to which term.
 //! - **Stub**: a term that an entry refers to but that has no entry of its
-//!   own. Its slot is empty. It has a name, and nothing can be looked up.
-//! - **Link**: a `see`, `lemma` or form. It is stored as a distance: the
-//!   position of the term it names, minus the position of the entry that
-//!   holds it. See `links.rs` for how that is written and read.
-//! - **Handle** (`EntryHandle`): a stored entry together with its
-//!   position and its dictionary, which is what it takes to turn distances
-//!   back into names.
+//!   own. Its slot is empty: it has a name, and nothing can be looked up. A
+//!   stub takes up a position like any other term, which is what lets a link
+//!   point at it.
+//! - **Link**: a reference from an entry to a term: a `see`, a `lemma` or a
+//!   form.
+//! - **Distance**: how a link is stored. It is the position of the term the
+//!   link names, minus the position of the entry that holds the link. See
+//!   `links.rs` for how distances are written and read.
+//! - **Handle** (`EntryHandle`): a stored entry together with its position
+//!   and its dictionary, which is what it takes to turn distances back into
+//!   names. Code in the crate reads a term, a rank or a link through a
+//!   handle without copying the entry. Everything public returns an owned
+//!   `Entry`.
+//!
+//! # An example
+//!
+//! ```xml
+//! <entry term="run">
+//!   <ety><sense>
+//!     <form term="ran" />
+//!     <form term="running" />
+//!   </sense></ety>
+//! </entry>
+//! <entry term="ran" see="run" />
+//! <entry term="sprint" see="run" />
+//! ```
+//!
+//! compiles to four terms and their slots:
+//!
+//! ```text
+//! position  term     slot   links, as distances
+//! 0         ran      entry  see "run": +1 (forward)
+//! 1         run      entry  form "ran": -1, form "running": +1
+//! 2         running  empty  (a stub: named by "run", no entry of its own)
+//! 3         sprint   entry  see "run": -2 (backward)
+//! ```
+//!
+//! Reading "sprint" back: its handle is at position 3, the stored distance
+//! of its `see` is -2, and the term at position 1 is "run".
 
 #[cfg(test)]
 mod compatibility;
