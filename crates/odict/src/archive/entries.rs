@@ -55,7 +55,7 @@ impl<'a> EntryHandle<'a> {
     /// term up. Returns `None` if the link points to a stub.
     pub(crate) fn entry_at(&self, link: &ArchivedEntryRef) -> Option<EntryHandle<'a>> {
         self.dictionary
-            .handle_at(self.position_at(link.distance())?)
+            .get_handle_at(self.position_at(link.distance())?)
     }
 
     /// The position of the term that is `distance` terms after this entry's,
@@ -182,7 +182,7 @@ impl ArchivedDictionary {
     /// For case-insensitive matching and redirects, see the
     /// [`lookup`](crate::core::lookup) module.
     pub fn resolve(&self, term: &str) -> Result<Option<Entry>> {
-        self.handle(term)
+        self.get_handle(term)
             .map(|entry| entry.deserialize())
             .transpose()
     }
@@ -190,16 +190,16 @@ impl ArchivedDictionary {
     /// Whether a term has an entry. Unlike [`resolve`](Self::resolve), this
     /// doesn't deserialize it.
     pub fn contains(&self, term: &str) -> bool {
-        self.handle(term).is_some()
+        self.get_handle(term).is_some()
     }
 
     /// Gets the entry for a term, without deserializing it.
-    pub(crate) fn handle(&self, term: &str) -> Option<EntryHandle<'_>> {
-        self.handle_at(self.terms.position(term)?)
+    pub(crate) fn get_handle(&self, term: &str) -> Option<EntryHandle<'_>> {
+        self.get_handle_at(self.terms.position(term)?)
     }
 
     /// The entry of the term at a position, if that term has one.
-    fn handle_at(&self, position: usize) -> Option<EntryHandle<'_>> {
+    fn get_handle_at(&self, position: usize) -> Option<EntryHandle<'_>> {
         let entry = self.entries.get(position)?.as_ref()?;
         Some(EntryHandle {
             term: self.terms.get(position)?,
@@ -318,7 +318,7 @@ mod tests {
         );
         assert_eq!(dictionary.entry_count(), 3);
         assert_eq!(dictionary.lexicon(), ["ran", "run", "sprint"]);
-        assert!(dictionary.handle("running").is_none());
+        assert!(dictionary.get_handle("running").is_none());
         assert!(!dictionary.contains("running"));
         assert!(dictionary.contains("run"));
     }
@@ -334,13 +334,13 @@ mod tests {
         );
         let dictionary = compiled.contents().unwrap();
 
-        let sprint = dictionary.handle("sprint").unwrap();
+        let sprint = dictionary.get_handle("sprint").unwrap();
         let link = sprint.entry.see_also.as_ref().unwrap();
         assert_eq!(link.distance(), -1);
         assert_eq!(sprint.entry_at(link).unwrap().term, "run");
 
         // A stub has a name, but no entry to follow the link to.
-        let lost = dictionary.handle("lost").unwrap();
+        let lost = dictionary.get_handle("lost").unwrap();
         let link = lost.entry.see_also.as_ref().unwrap();
         assert_eq!(lost.term_at(link).unwrap(), "missing");
         assert!(lost.entry_at(link).is_none());

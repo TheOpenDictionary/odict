@@ -445,7 +445,7 @@ impl Searchable for ArchivedDictionary {
     type Found<'a> = EntryHandle<'a>;
 
     fn find<'a>(&'a self, term: &str) -> Option<EntryHandle<'a>> {
-        self.handle(term)
+        self.get_handle(term)
     }
 
     /// A compiled entry links to its target, so the target's entry is found
