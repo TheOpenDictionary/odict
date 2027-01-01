@@ -50,7 +50,7 @@ impl ArchivedDictionary {
     ///
     /// Files don't store incoming links, so this reads the whole dictionary.
     pub fn connected_relationships(&self, term: &str) -> Result<Option<Vec<TermRelationship<'_>>>> {
-        let Some(start) = self.terms.position(term) else {
+        let Some(start) = self.terms.get_position(term) else {
             return Ok(None);
         };
 

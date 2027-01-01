@@ -76,7 +76,7 @@ pub(crate) mod fingerprint;
 pub(crate) mod intern;
 mod layout;
 pub(crate) mod links;
-mod terms;
+pub(super) mod terms;
 pub mod version;
 
 pub use container::CompressOptions;

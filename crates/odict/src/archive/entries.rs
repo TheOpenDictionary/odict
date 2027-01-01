@@ -85,7 +85,7 @@ impl<'a> EntryHandle<'a> {
 
     /// The name of the term that is `distance` terms after this entry's.
     pub(super) fn name_at(&self, distance: i32) -> Option<&'a str> {
-        self.dictionary.terms.get(self.position_at(distance)?)
+        self.dictionary.terms.term_at(self.position_at(distance)?)
     }
 
     /// Copies the entry out of the file, complete: the stored fields, with
@@ -148,14 +148,14 @@ impl ArchivedDictionary {
 
     /// Gets the entry for a term, without deserializing it.
     pub(crate) fn get_handle(&self, term: &str) -> Option<EntryHandle<'_>> {
-        self.handle_at(self.terms.position(term)?)
+        self.handle_at(self.terms.get_position(term)?)
     }
 
     /// The entry of the term at a position, if that term has one.
     fn handle_at(&self, position: usize) -> Option<EntryHandle<'_>> {
         let entry = self.entries.get(position)?.as_ref()?;
         Some(EntryHandle {
-            term: self.terms.get(position)?,
+            term: self.terms.term_at(position)?,
             dictionary: self,
             position,
             entry,

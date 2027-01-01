@@ -57,12 +57,6 @@ url = "https://github.com/jdx/hk/releases/download/v2.19.0/hk-aarch64-apple-darw
 signer = "sigstore-oidc:https://github.com/jdx/hk/.github/workflows/release.yml"
 repository_ids = { repository = "922514152" }
 
-[tools.hk."platforms.windows-arm64"]
-checksum = "sha256:17e9c90636efed5ec6db6c3357be845afb7cfb5c15e614abfc2e129a26a1b1ff"
-url = "https://github.com/jdx/hk/releases/download/v2.19.0/hk-aarch64-pc-windows-msvc.zip"
-signer = "sigstore-oidc:https://github.com/jdx/hk/.github/workflows/release.yml"
-repository_ids = { repository = "922514152" }
-
 [tools.hk."platforms.windows-x64"]
 checksum = "sha256:bbb896def8e4ff6762776cbe27f5bf25de07ddc9b0ec44b6ba737d6426e0f545"
 url = "https://github.com/jdx/hk/releases/download/v2.19.0/hk-x86_64-pc-windows-msvc.zip"
@@ -70,31 +64,19 @@ signer = "sigstore-oidc:https://github.com/jdx/hk/.github/workflows/release.yml"
 repository_ids = { repository = "922514152" }
 
 [[tools."npm:astro"]]
-version = "7.5.3"
-aube = { path = ".mise/locks/npm-astro/7.5.3", digest = "sha256:be56bbb6f7b78afbee782fd1f337efa21dca88c22bedcb158f4b4eb6172b3db5" }
+version = "7.0.3"
 backend = "npm:astro"
 specifiers = ["latest"]
 
-[tools."npm:astro".provenance]
-repository = "github.com/withastro/astro"
-
 [[tools."npm:oxfmt"]]
-version = "0.84.0"
-aube = { path = ".mise/locks/npm-oxfmt/0.84.0", digest = "sha256:8a833c19a096554fca4db0b7c520ce1d9127d58c1683f53d32fcdd7acfda7885" }
+version = "0.73.0"
 backend = "npm:oxfmt"
 specifiers = ["latest"]
 
-[tools."npm:oxfmt".provenance]
-repository = "github.com/oxc-project/oxc"
-
 [[tools."npm:oxlint"]]
-version = "1.99.0"
-aube = { path = ".mise/locks/npm-oxlint/1.99.0", digest = "sha256:e8d4a2be6465c6862b93baff1bc3416bbfd1253af9fb9e0876c93be2a519e3f2" }
+version = "1.88.0"
 backend = "npm:oxlint"
 specifiers = ["latest"]
-
-[tools."npm:oxlint".provenance]
-repository = "github.com/oxc-project/oxc"
 
 [[tools.ruff]]
 version = "0.17.8"
@@ -135,12 +117,6 @@ provenance = "github-attestations"
 checksum = "sha256:5e195932481573e33ff329a081bf115d0f6aa551d81375810e6a23dcdedf6fb4"
 url = "https://github.com/astral-sh/ruff/releases/download/0.17.8/ruff-x86_64-apple-darwin.tar.gz"
 url_api = "https://api.github.com/repos/astral-sh/ruff/releases/assets/896881698"
-provenance = "github-attestations"
-
-[tools.ruff."platforms.windows-arm64"]
-checksum = "sha256:fddc23e264ebc264a3cb9bd756de5790aebf207537a21c29b135e8895dedf6b3"
-url = "https://github.com/astral-sh/ruff/releases/download/0.17.8/ruff-aarch64-pc-windows-msvc.zip"
-url_api = "https://api.github.com/repos/astral-sh/ruff/releases/assets/896881326"
 provenance = "github-attestations"
 
 [tools.ruff."platforms.windows-x64"]
@@ -190,12 +166,6 @@ url = "https://github.com/rvben/rumdl/releases/download/v0.4.4/rumdl-v0.4.4-x86_
 url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/930763896"
 provenance = "github-attestations"
 
-[tools.rumdl."platforms.windows-arm64"]
-checksum = "sha256:30eff563102c7d9012294ca371e7230ffba347dc3f61a389a6ddcee57b31e519"
-url = "https://github.com/rvben/rumdl/releases/download/v0.4.4/rumdl-v0.4.4-x86_64-pc-windows-msvc.zip"
-url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/930763902"
-provenance = "github-attestations"
-
 [tools.rumdl."platforms.windows-x64"]
 checksum = "sha256:30eff563102c7d9012294ca371e7230ffba347dc3f61a389a6ddcee57b31e519"
 url = "https://github.com/rvben/rumdl/releases/download/v0.4.4/rumdl-v0.4.4-x86_64-pc-windows-msvc.zip"
@@ -242,11 +212,6 @@ checksum = "sha256:898122cde3a0b1cd1cbc2d52d3624f23338218c91b5ddb71518236a4c2c10
 url = "https://github.com/tamasfe/taplo/releases/download/0.10.0/taplo-darwin-x86_64.gz"
 url_api = "https://api.github.com/repos/tamasfe/taplo/releases/assets/257323116"
 
-[tools.taplo."platforms.windows-arm64"]
-checksum = "sha256:65a50c5d3b78f6014e6bc6d64eb6dc1d4992bc236589c9bb29e5609fc3454674"
-url = "https://github.com/tamasfe/taplo/releases/download/0.10.0/taplo-windows-aarch64.zip"
-url_api = "https://api.github.com/repos/tamasfe/taplo/releases/assets/257322977"
-
 [tools.taplo."platforms.windows-x64"]
 checksum = "sha256:1615eed140039bd58e7089109883b1c434de5d6de8f64a993e6e8c80ca57bdf9"
 url = "https://github.com/tamasfe/taplo/releases/download/0.10.0/taplo-windows-x86_64.zip"
@@ -285,11 +250,6 @@ provenance = "minisign"
 [tools.zig."platforms.macos-x64"]
 checksum = "sha256:9af07b20319fbd0c92ee46ad23e81d6a782b1aaea2cfb8dcbff35f1d2c7ddbb7"
 url = "https://ziglang.org/download/0.17.1/zig-x86_64-macos-0.17.1.tar.xz"
-provenance = "minisign"
-
-[tools.zig."platforms.windows-arm64"]
-checksum = "sha256:4789895bdb1e312a2ea73b2a7c0a0cc8d2ab62ba6976e834a7c54cf443377c15"
-url = "https://ziglang.org/download/0.17.1/zig-aarch64-windows-0.17.1.zip"
 provenance = "minisign"
 
 [tools.zig."platforms.windows-x64"]
