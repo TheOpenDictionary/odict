@@ -58,8 +58,7 @@ impl ArchivedDictionary {
         let mut connected = ConnectedTerms::new(self.terms.len());
         for entry in self.iter_entries() {
             for (link, _) in entry.links() {
-                let target = entry.position_of(link).ok_or_else(invalid_link)?;
-                connected.join(entry.position(), target);
+                connected.join(entry.position, entry.target(link.distance())?);
             }
         }
 
@@ -67,13 +66,14 @@ impl ArchivedDictionary {
         let group = connected.find(start);
         let mut relationships = Vec::new();
         for entry in self.iter_entries() {
-            if connected.find(entry.position()) != group {
+            if connected.find(entry.position) != group {
                 continue;
             }
             for (link, kind) in entry.links() {
+                let target = entry.target(link.distance())?;
                 relationships.push(TermRelationship {
                     source: entry.term,
-                    target: entry.term_at(link)?,
+                    target: self.terms.term_at(target).ok_or_else(invalid_link)?,
                     relation: Relation::of(&kind)?,
                 });
             }
@@ -97,10 +97,10 @@ impl<'a> EntryHandle<'a> {
     /// lists them for an entry that isn't compiled.
     pub(crate) fn links(&self) -> Vec<(&'a ArchivedEntryRef, StoredLink<'a>)> {
         let mut links = Vec::new();
-        if let Some(target) = self.entry.see_also.as_ref() {
+        if let Some(target) = self.stored.see_also.as_ref() {
             links.push((target, StoredLink::Redirect));
         }
-        let senses = self.entry.etymologies.iter().flat_map(|e| e.senses.iter());
+        let senses = self.stored.etymologies.iter().flat_map(|e| e.senses.iter());
         for sense in senses {
             if let Some(target) = sense.lemma.as_ref() {
                 links.push((target, StoredLink::Lemma));

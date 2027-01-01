@@ -2,7 +2,7 @@ use std::{ffi::OsStr, fs::create_dir_all, fs::remove_dir_all, path::PathBuf};
 use tantivy::{doc, tokenizer::TextAnalyzer, Index};
 
 use crate::{
-    archive::{fingerprint, ArchivedDictionary, EntryHandle},
+    archive::{fingerprint, ArchivedDictionary},
     config::DEFAULT_CONFIG_DIR,
     format::preview::PreviewOptions,
     schema::{Dictionary, Entry},
@@ -116,13 +116,6 @@ impl Indexable for Dictionary {
     }
 }
 
-impl EntryHandle<'_> {
-    /// The text that is indexed for the entry, read without deserializing it.
-    fn preview(&self, options: PreviewOptions) -> String {
-        self.entry.preview(options)
-    }
-}
-
 impl Indexable for ArchivedDictionary {
     fn id(&self) -> &str {
         self.id.as_str()
@@ -134,7 +127,7 @@ impl Indexable for ArchivedDictionary {
 
     fn documents(&self) -> impl Iterator<Item = (&str, String)> {
         self.iter_entries()
-            .map(|entry| (entry.term, entry.preview(PreviewOptions::default())))
+            .map(|entry| (entry.term, entry.stored.preview(PreviewOptions::default())))
     }
 
     fn entry(&self, term: &str) -> crate::Result<Option<Entry>> {

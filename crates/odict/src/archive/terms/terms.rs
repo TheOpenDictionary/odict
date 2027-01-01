@@ -140,7 +140,8 @@ mod tests {
     use super::*;
 
     fn archive(terms: &[String]) -> AlignedVec {
-        let terms = Terms::new(terms.iter().map(|term| term.as_str())).unwrap();
+        let sorted = TermList(terms.iter().map(|term| term.as_str()).collect());
+        let terms = Terms::new(&sorted).unwrap();
         rkyv::to_bytes::<rkyv::rancor::Error>(&terms).unwrap()
     }
 
@@ -171,9 +172,9 @@ mod tests {
         assert_eq!(archived.len(), terms.len());
         assert_eq!(archived.iter().collect::<Vec<_>>(), terms);
         for (position, term) in terms.iter().enumerate() {
-            assert_eq!(archived.get(position), Some(term.as_str()));
+            assert_eq!(archived.term_at(position), Some(term.as_str()));
         }
-        assert_eq!(archived.get(terms.len()), None);
+        assert_eq!(archived.term_at(terms.len()), None);
     }
 
     #[test]
@@ -183,7 +184,7 @@ mod tests {
         let archived = access(&bytes);
 
         for (position, term) in terms.iter().enumerate() {
-            assert_eq!(archived.position(term), Some(position), "{term}");
+            assert_eq!(archived.get_position(term), Some(position), "{term}");
         }
     }
 
@@ -206,7 +207,7 @@ mod tests {
             "長",
             "龍",
         ] {
-            assert_eq!(archived.position(term), None, "{term}");
+            assert_eq!(archived.get_position(term), None, "{term}");
         }
     }
 
@@ -216,8 +217,8 @@ mod tests {
         let archived = access(&bytes);
 
         assert_eq!(archived.len(), 0);
-        assert_eq!(archived.get(0), None);
-        assert_eq!(archived.position("a"), None);
+        assert_eq!(archived.term_at(0), None);
+        assert_eq!(archived.get_position("a"), None);
         assert_eq!(archived.iter().count(), 0);
     }
 }

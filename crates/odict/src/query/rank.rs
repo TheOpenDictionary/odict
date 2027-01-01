@@ -53,17 +53,7 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 
-use crate::{
-    archive::EntryHandle,
-    schema::{ArchivedDictionary, Dictionary},
-};
-
-impl EntryHandle<'_> {
-    /// The entry's rank, read without deserializing the entry.
-    fn rank(&self) -> Option<u32> {
-        self.entry.rank.as_ref().map(|rank| rank.to_native())
-    }
-}
+use crate::schema::{ArchivedDictionary, Dictionary};
 
 impl Dictionary {
     /// The smallest rank that any entry has, or `None` if no entry has one.
@@ -101,6 +91,7 @@ impl ArchivedDictionary {
     }
 
     fn ranks(&self) -> impl Iterator<Item = u32> + '_ {
-        self.iter_entries().filter_map(|entry| entry.rank())
+        self.iter_entries()
+            .filter_map(|entry| Some(entry.stored.rank.as_ref()?.to_native()))
     }
 }

@@ -7,12 +7,9 @@
 
 use rkyv::api::deserialize_using;
 
-use super::{
-    layout::ArchivedDictionary,
-    links::{invalid_link, LinkTargets},
-};
+use super::{layout::ArchivedDictionary, links::invalid_link};
 use crate::{
-    schema::{ArchivedEntry, ArchivedEntryRef, Dictionary, Entry, EntrySet},
+    schema::{ArchivedEntry, Dictionary, Entry, EntrySet},
     Error, Result,
 };
 
@@ -28,72 +25,48 @@ use crate::{
 /// in the crate that only needs a term, a rank or a link reads them from here,
 /// without deserializing the entry.
 ///
-/// What every reader needs is here. A method that serves one feature is next
-/// to that feature: `redirect` in `query/lookup.rs`, `rank` in `query/rank.rs`,
-/// `preview` in `query/search/index.rs` and `links` in `relationships.rs`.
 #[derive(Clone, Copy)]
 pub(crate) struct EntryHandle<'a> {
     pub(crate) term: &'a str,
-    dictionary: &'a ArchivedDictionary,
+    pub(crate) dictionary: &'a ArchivedDictionary,
     /// Where the entry's term is among the dictionary's terms.
-    position: usize,
-    /// The entry as it is stored. Its links are distances: resolve them
-    /// with the methods below.
-    pub(crate) entry: &'a ArchivedEntry,
+    pub(crate) position: usize,
+    /// The entry as it is stored. Its links are distances: turn one into a
+    /// position with [`EntryHandle::target`].
+    pub(crate) stored: &'a ArchivedEntry,
 }
 
 impl std::fmt::Debug for EntryHandle<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("EntryHandle")
             .field("term", &self.term)
-            .field("entry", &self.entry)
+            .field("stored", &self.stored)
             .finish_non_exhaustive()
     }
 }
 
 impl<'a> EntryHandle<'a> {
-    /// The name of the term that one of this entry's links points to.
-    pub(crate) fn term_at(&self, link: &ArchivedEntryRef) -> Result<&'a str> {
-        self.name_at(link.distance()).ok_or_else(invalid_link)
-    }
-
-    /// Follows one of this entry's links to its entry, without looking the
-    /// term up. Returns `None` if the link points to a stub.
-    pub(crate) fn entry_at(&self, link: &ArchivedEntryRef) -> Option<EntryHandle<'a>> {
-        self.dictionary
-            .handle_at(self.position_at(link.distance())?)
-    }
-
-    /// Where this entry's term is among the dictionary's terms.
-    pub(crate) fn position(&self) -> usize {
-        self.position
-    }
-
-    /// The position of the term that one of this entry's links points to, if
-    /// the dictionary has one there.
-    pub(crate) fn position_of(&self, link: &ArchivedEntryRef) -> Option<usize> {
-        self.position_at(link.distance())
-    }
-
-    /// The position of the term that is `distance` terms after this entry's,
-    /// if the dictionary has one there. Every link is resolved here.
-    fn position_at(&self, distance: i32) -> Option<usize> {
-        let distance = isize::try_from(distance).ok()?;
-        let position = self.position.checked_add_signed(distance)?;
-        (position < self.dictionary.terms.len()).then_some(position)
-    }
-
-    /// The name of the term that is `distance` terms after this entry's.
-    pub(super) fn name_at(&self, distance: i32) -> Option<&'a str> {
-        self.dictionary.terms.term_at(self.position_at(distance)?)
+    /// The position of the term that one of this entry's links points to.
+    ///
+    /// A link is stored as a distance: how many terms after this entry's term
+    /// its target is. This is the only place where a distance is turned into
+    /// a position. With the position, the dictionary gives the term
+    /// (`terms.term_at`) and its entry (`handle_at`).
+    pub(crate) fn target(&self, distance: i32) -> Result<usize> {
+        isize::try_from(distance)
+            .ok()
+            .and_then(|distance| self.position.checked_add_signed(distance))
+            .filter(|position| *position < self.dictionary.terms.len())
+            .ok_or_else(invalid_link)
     }
 
     /// Copies the entry out of the file, complete: the stored fields, with
     /// the names its links stand for, and its own term, which isn't stored.
     pub(crate) fn deserialize(&self) -> Result<Entry> {
-        let mut entry =
-            deserialize_using::<Entry, _, rkyv::rancor::Error>(self.entry, &mut LinkTargets(*self))
-                .map_err(|e| Error::Deserialize(e.to_string()))?;
+        // The handle is the deserializer: it gives each link its term back
+        let mut links = *self;
+        let mut entry = deserialize_using::<Entry, _, rkyv::rancor::Error>(self.stored, &mut links)
+            .map_err(|e| Error::Deserialize(e.to_string()))?;
         // The stored entry doesn't hold its own term, so it comes back empty
         entry.term = self.term.to_owned();
         Ok(entry)
@@ -118,7 +91,7 @@ impl ArchivedDictionary {
                 term,
                 dictionary: self,
                 position,
-                entry: entry.as_ref()?.get(),
+                stored: entry.as_ref()?.get(),
             })
         })
     }
@@ -152,13 +125,13 @@ impl ArchivedDictionary {
     }
 
     /// The entry of the term at a position, if that term has one.
-    fn handle_at(&self, position: usize) -> Option<EntryHandle<'_>> {
-        let entry = self.entries.get(position)?.as_ref()?;
+    pub(crate) fn handle_at(&self, position: usize) -> Option<EntryHandle<'_>> {
+        let stored = self.entries.get(position)?.as_ref()?;
         Some(EntryHandle {
             term: self.terms.term_at(position)?,
             dictionary: self,
             position,
-            entry,
+            stored,
         })
     }
 
@@ -237,15 +210,17 @@ mod tests {
         let dictionary = compiled.contents().unwrap();
 
         let sprint = dictionary.get_handle("sprint").unwrap();
-        let link = sprint.entry.see_also.as_ref().unwrap();
+        let link = sprint.stored.see_also.as_ref().unwrap();
         assert_eq!(link.distance(), -1);
-        assert_eq!(sprint.entry_at(link).unwrap().term, "run");
+        let run = sprint.target(link.distance()).unwrap();
+        assert_eq!(dictionary.handle_at(run).unwrap().term, "run");
 
         // A stub has a name, but no entry to follow the link to.
         let lost = dictionary.get_handle("lost").unwrap();
-        let link = lost.entry.see_also.as_ref().unwrap();
-        assert_eq!(lost.term_at(link).unwrap(), "missing");
-        assert!(lost.entry_at(link).is_none());
+        let link = lost.stored.see_also.as_ref().unwrap();
+        let missing = lost.target(link.distance()).unwrap();
+        assert_eq!(dictionary.terms.term_at(missing), Some("missing"));
+        assert!(dictionary.handle_at(missing).is_none());
     }
 
     #[test]

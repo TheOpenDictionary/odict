@@ -22,11 +22,11 @@
 //! term it names ([`Linking::link`]).
 //!
 //! Reading: an entry is read through an `EntryHandle`, which knows its
-//! position. `EntryHandle::deserialize` hands rkyv a deserializer that
-//! wraps the handle ([`LinkTargets`]), and rkyv passes that deserializer to
-//! every field as it rebuilds the entry. When it reaches a reference, it
+//! position. `EntryHandle::deserialize` hands rkyv the handle itself as the
+//! deserializer, and rkyv passes it to every field as it rebuilds the entry. When it reaches a reference, it
 //! calls [`AsLink`]'s `deserialize_with` with the stored distance, which asks
-//! the deserializer for the term at that distance ([`Resolving::target`]).
+//! the deserializer for the term at that distance
+//! ([`Resolving::target_term`]).
 //! The entry's own term is not part of this: the handle sets it afterwards.
 
 use core::{alloc::Layout, error::Error, fmt, ptr::NonNull};
@@ -56,7 +56,7 @@ pub trait Linking<E = <Self as Fallible>::Error> {
 pub trait Resolving<E = <Self as Fallible>::Error> {
     /// The term that a link points to: the one at this distance from the
     /// entry being read.
-    fn target(&self, distance: i32) -> Result<&str, E>;
+    fn target_term(&self, distance: i32) -> Result<&str, E>;
 }
 
 // rkyv wraps a serializer or deserializer in a `Strategy` before it passes it
@@ -73,8 +73,8 @@ impl<S: Linking<E> + ?Sized, E> Linking<E> for Strategy<S, E> {
 }
 
 impl<D: Resolving<E> + ?Sized, E> Resolving<E> for Strategy<D, E> {
-    fn target(&self, distance: i32) -> Result<&str, E> {
-        D::target(self, distance)
+    fn target_term(&self, distance: i32) -> Result<&str, E> {
+        D::target_term(self, distance)
     }
 }
 
@@ -90,7 +90,7 @@ impl fmt::Display for InvalidLink {
 impl Error for InvalidLink {}
 
 /// The error for a link that points outside the dictionary, for code that
-/// reads links without rkyv.
+/// follows links without rkyv.
 pub(crate) fn invalid_link() -> crate::Error {
     crate::Error::Other(InvalidLink.to_string())
 }
@@ -161,19 +161,17 @@ where
         distance: &Archived<i32>,
         deserializer: &mut D,
     ) -> Result<String, D::Error> {
-        Ok(deserializer.target(distance.to_native())?.to_string())
+        Ok(deserializer.target_term(distance.to_native())?.to_string())
     }
 }
 
-/// The deserializer for an entry: it turns each link's stored distance back
-/// into the term the link points to. `EntryHandle::deserialize` creates one
-/// around the handle, and rkyv hands it to [`AsLink`] for every link in the
-/// entry.
-pub(crate) struct LinkTargets<'a>(pub(crate) EntryHandle<'a>);
-
-impl<E: Source> Resolving<E> for LinkTargets<'_> {
-    fn target(&self, distance: i32) -> Result<&str, E> {
-        match self.0.name_at(distance) {
+/// A handle is the deserializer for its entry: it turns each link's stored
+/// distance back into the term the link points to. rkyv hands it to
+/// [`AsLink`] for every link in the entry.
+impl<E: Source> Resolving<E> for EntryHandle<'_> {
+    fn target_term(&self, distance: i32) -> Result<&str, E> {
+        let position = self.target(distance).ok();
+        match position.and_then(|position| self.dictionary.terms.term_at(position)) {
             Some(term) => Ok(term),
             None => fail!(InvalidLink),
         }

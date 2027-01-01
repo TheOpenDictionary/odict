@@ -73,7 +73,7 @@
 //! # Ok::<(), Box<dyn std::error::Error>>(())
 //! ```
 use crate::{
-    archive::{ArchivedDictionary, EntryHandle},
+    archive::{invalid_link, ArchivedDictionary, EntryHandle},
     schema::{Dictionary, Entry},
 };
 
@@ -270,22 +270,16 @@ impl Searchable for ArchivedDictionary {
         &'a self,
         entry: EntryHandle<'a>,
     ) -> crate::Result<Option<Redirect<'a, EntryHandle<'a>>>> {
-        entry.redirect()
-    }
-}
-
-impl<'a> EntryHandle<'a> {
-    /// The term to continue with when following redirects, and its entry if
-    /// it has one. Like [`Entry::redirect_target`], for a compiled entry.
-    fn redirect(&self) -> crate::Result<Option<Redirect<'a, EntryHandle<'a>>>> {
-        let Some(link) = self.entry.see_also.as_ref() else {
+        let stored = entry.stored;
+        let Some(link) = stored.see_also.as_ref() else {
             return Ok(None);
         };
-        if !self.entry.etymologies.is_empty() {
+        if !stored.etymologies.is_empty() {
             return Ok(None);
         }
-        let term = self.term_at(link)?;
-        Ok((!term.is_empty()).then(|| (term, self.entry_at(link))))
+        let target = entry.target(link.distance())?;
+        let term = self.terms.term_at(target).ok_or_else(invalid_link)?;
+        Ok((!term.is_empty()).then(|| (term, self.handle_at(target))))
     }
 }
 
