@@ -8,74 +8,44 @@
 
 use rkyv::{
     api::serialize_using,
-    boxed::ArchivedBox,
-    niche::{niched_option::NichedOption, niching::DefaultNiche},
-    rancor::Source,
-    ser::{Allocator, Writer},
     util::{with_arena, AlignedVec},
-    vec::ArchivedVec,
     with::{Map, MapNiche},
-    Archived,
 };
 
 use super::{
     fingerprint,
-    intern::Interning,
-    links::{AtPosition, Linking},
+    links::AtPosition,
     serializer::DictionarySerializer,
-    terms::{ArchivedTerms, TermList, Terms},
+    terms::{TermList, Terms},
 };
-use crate::{schema::ArchivedEntry, Error, Result};
+use crate::{Error, Result};
 
-/// What is written to an `.odict` file, and archived as
-/// [`ArchivedDictionary`].
+/// What an `.odict` file stores. Reading one gives an [`ArchivedDictionary`],
+/// which rkyv generates from this.
 ///
-/// It borrows the entries, so compiling doesn't copy them. rkyv would give the
-/// type it generates the same lifetime, which means nothing once a dictionary
-/// is stored, so that type is written by hand below. The fields of the two have
-/// to match.
+/// Fields are archived in this order, so reordering them or changing their
+/// types changes the file format. Renaming them doesn't.
+///
+/// It owns its entries because rkyv would copy the lifetime of borrowed ones
+/// to [`ArchivedDictionary`], where it means nothing.
 #[derive(rkyv::Archive, rkyv::Serialize)]
-#[rkyv(
-    as = ArchivedDictionary,
-    serialize_bounds(
-        __S: Allocator + Writer + Linking + Interning<String>,
-        __S::Error: Source,
-    )
-)]
-struct Dictionary<'a> {
-    id: crate::schema::ID,
-    name: Option<String>,
-    fingerprint: u64,
-    terms: Terms,
-    /// While compiling, an entry comes with its position, which is where its
-    /// links are measured from. The position isn't stored: in a file, it is
-    /// the index of the slot.
-    // With rkyv's own bounds, the compiler can't tell that this is archived as
-    // the type of `ArchivedDictionary::entries`. `serialize_bounds` replaces
-    // them.
-    #[rkyv(with = Map<MapNiche<AtPosition>>, omit_bounds)]
-    entries: Vec<Option<(u32, &'a crate::schema::Entry)>>,
-}
-
-/// A compiled dictionary, as it is stored in an `.odict` file.
-///
-/// The fields are stored in this order, so reordering them or changing their
-/// types changes the file format.
-#[derive(rkyv::Portable, rkyv::bytecheck::CheckBytes)]
-#[bytecheck(crate = rkyv::bytecheck)]
-#[repr(C)]
-pub struct ArchivedDictionary {
-    pub id: Archived<crate::schema::ID>,
-    pub name: Archived<Option<String>>,
+pub struct Dictionary {
+    pub id: crate::schema::ID,
+    pub name: Option<String>,
     /// A hash of the dictionary this was compiled from, from
     /// [`fingerprint::of`]. A search index stores the one it was
     /// built from, which is how a search can tell that its index is for
     /// another version of the dictionary.
-    pub(super) fingerprint: Archived<u64>,
+    pub(super) fingerprint: u64,
     /// Every term, sorted: those with entries and the stubs.
-    pub(crate) terms: ArchivedTerms,
+    pub(crate) terms: Terms,
     /// The entry for each of `terms`, in the same order. Stubs have none.
-    pub(super) entries: ArchivedVec<NichedOption<ArchivedBox<ArchivedEntry>, DefaultNiche>>,
+    ///
+    /// While compiling, an entry comes with its position, which is where its
+    /// links are measured from. The position isn't stored: in a file, it is
+    /// the index of the slot.
+    #[rkyv(with = Map<MapNiche<AtPosition>>)]
+    pub(super) entries: Vec<Option<(u32, crate::schema::Entry)>>,
 }
 
 /// Serializes a dictionary as the content of an `.odict` file.
@@ -89,7 +59,7 @@ pub(crate) fn serialize(dictionary: &crate::schema::Dictionary) -> Result<Aligne
     // term's. `Terms::new` has made sure that every position fits in a `u32`.
     let entries = (0u32..)
         .zip(&sorted)
-        .map(|(position, term)| Some((position, dictionary.entries.get(*term)?)))
+        .map(|(position, term)| Some((position, dictionary.entries.get(*term)?.clone())))
         .collect();
 
     let compiled = Dictionary {

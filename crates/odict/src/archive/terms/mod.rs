@@ -55,4 +55,5 @@ mod leb128;
 mod list;
 mod prefix;
 
-pub(super) use list::{ArchivedTerms, TermList, Terms};
+use list::ArchivedTerms;
+pub(super) use list::{TermList, Terms};

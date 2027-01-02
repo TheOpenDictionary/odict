@@ -99,34 +99,34 @@ pub(crate) fn invalid_link() -> crate::Error {
 /// The position is only needed while writing: it is handed to the serializer
 /// before the entry's fields are, so that every link in the entry is measured
 /// from the right place. What is stored is the same as for a plain
-/// `&Entry`.
+/// `Box<Entry>`.
 #[derive(Debug)]
 pub(super) struct AtPosition;
 
-impl ArchiveWith<(u32, &Entry)> for AtPosition {
+impl ArchiveWith<(u32, Entry)> for AtPosition {
     type Archived = ArchivedBox<Archived<Entry>>;
     type Resolver = BoxResolver;
 
     fn resolve_with(
-        (_, entry): &(u32, &Entry),
+        (_, entry): &(u32, Entry),
         resolver: Self::Resolver,
         out: Place<Self::Archived>,
     ) {
-        ArchivedBox::resolve_from_ref(*entry, resolver, out);
+        ArchivedBox::resolve_from_ref(entry, resolver, out);
     }
 }
 
-impl<S> SerializeWith<(u32, &Entry), S> for AtPosition
+impl<S> SerializeWith<(u32, Entry), S> for AtPosition
 where
     S: Linking + Fallible + ?Sized,
     Entry: SerializeUnsized<S>,
 {
     fn serialize_with(
-        (position, entry): &(u32, &Entry),
+        (position, entry): &(u32, Entry),
         serializer: &mut S,
     ) -> Result<Self::Resolver, S::Error> {
         serializer.enter(*position);
-        ArchivedBox::serialize_from_ref(*entry, serializer)
+        ArchivedBox::serialize_from_ref(entry, serializer)
     }
 }
 
