@@ -157,7 +157,7 @@ use odict::search::SearchOptions;
 
 let options = SearchOptions::default()
     .dir("./my-index")        // Custom index directory
-    .autoindex(true)           // Auto-create index if missing
+    .autoindex(true)           // Create the index if it is missing or out of date
     .limit(10)                 // Max results to return
     .threshold(50);            // Relevance threshold
 
@@ -173,7 +173,7 @@ from theopendictionary import SearchOptions
 
 results = dictionary.search("greeting", SearchOptions(
   directory="./my-index", # Custom index directory
-  autoindex=True, # Auto-create index if missing
+  autoindex=True, # Create the index if it is missing or out of date
   limit=10, # Max results to return
   threshold=50 # Relevance threshold
 ))
@@ -186,7 +186,7 @@ results = dictionary.search("greeting", SearchOptions(
 ```typescript
 const results = dictionary.search("greeting", {
   directory: "./my-index", // Custom index directory
-  autoindex: true, // Auto-create index if missing
+  autoindex: true, // Create the index if it is missing or out of date
   limit: 10, // Max results to return
   threshold: 50, // Relevance threshold
 });
@@ -197,9 +197,15 @@ const results = dictionary.search("greeting", {
 </Tabs>
 
 :::tip
-The `autoindex` option is convenient for one-off scripts — it creates the index on the fly if one doesn't exist yet. For production use, create the
+The `autoindex` option is convenient for one-off scripts — it creates the index on the fly if one doesn't exist yet, and replaces one that was built from another version of the dictionary. For production use, create the
 index ahead of time with `index()` to avoid the startup cost on first search.
 :::
+
+### When the dictionary changes
+
+An index only answers for the dictionary it was built from. Each index records a fingerprint of that dictionary, and a search compares it with the dictionary you are searching. If you have compiled the dictionary again since, the search fails with a "built from another version of this dictionary" error instead of returning matches for text that is no longer there.
+
+To fix it, build the index again with `overwrite` set (`odict index -f` on the command line). With `autoindex`, the search replaces the old index for you. Indexes built by releases before 4.0 have no fingerprint, so they need rebuilding once.
 
 ## Search vs. lookup
 
@@ -207,7 +213,7 @@ index ahead of time with `index()` to avoid the startup cost on first search.
 | ---------------------- | ----------------------- | --------------------------- |
 | **Matches against**    | Entry terms (headwords) | Definition text             |
 | **Requires index**     | No                      | Yes                         |
-| **Speed**              | O(1) per term           | Depends on index size       |
+| **Speed**              | O(log n) per term       | Depends on index size       |
 | **Use case**           | You know the exact word | You're searching by meaning |
 | **Supports splitting** | Yes                     | No                          |
 | **Supports follow**    | Yes                     | No                          |

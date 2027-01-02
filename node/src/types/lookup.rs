@@ -1,7 +1,3 @@
-use odict::schema::ArchivedEntry;
-
-use crate::utils::cast_error;
-
 use super::Entry;
 
 #[napi(object)]
@@ -47,23 +43,5 @@ impl From<odict::lookup::LookupResult<odict::schema::Entry>> for LookupResult {
             entry,
             directed_from,
         }
-    }
-}
-
-impl TryFrom<&odict::lookup::LookupResult<&ArchivedEntry>> for LookupResult {
-    type Error = napi::Error;
-
-    fn try_from(result: &odict::lookup::LookupResult<&ArchivedEntry>) -> napi::Result<Self> {
-        let entry = Entry::from(result.entry.deserialize().map_err(cast_error)?);
-
-        let directed_from = match result.directed_from {
-            Some(e) => Some(Entry::from(e.deserialize().map_err(cast_error)?)),
-            None => None,
-        };
-
-        Ok(LookupResult {
-            entry,
-            directed_from,
-        })
     }
 }

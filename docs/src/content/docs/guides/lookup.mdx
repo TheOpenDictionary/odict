@@ -355,7 +355,7 @@ for (const ety of entry.etymologies) {
 let results = dict.lookup(&vec!["cat"], LookupOptions::default())?;
 
 for result in &results {
-  let entry = result.entry.deserialize()?;
+  let entry = &result.entry;
 
   println!("Term: {}", entry.term);
 

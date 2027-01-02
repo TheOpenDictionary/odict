@@ -1,8 +1,6 @@
 use pyo3::prelude::*;
 use structural_convert::StructuralConvert;
 
-use crate::utils::cast_error;
-
 use super::etymology::Etymology;
 use super::media_url::MediaURL;
 
@@ -39,11 +37,5 @@ impl Entry {
 
     pub fn __str__(&self) -> String {
         format!("{:?}", self)
-    }
-}
-
-impl Entry {
-    pub fn from_archive(entry: &odict::schema::ArchivedEntry) -> PyResult<Self> {
-        Ok(Self::from(entry.deserialize().map_err(cast_error)?))
     }
 }

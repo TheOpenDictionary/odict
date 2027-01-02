@@ -33,7 +33,7 @@ problems:
 ## Binary file layout
 
 An `.odict` file wraps a compressed dictionary payload with a small binary header. Readers validate the magic signature and version before
-decompressing the rkyv-serialized dictionary data.
+decompressing the rkyv-serialized term graph.
 
 ```mermaid
 %%{init: {"flowchart": {"rankSpacing": 12, "nodeSpacing": 10}} }%%
@@ -42,10 +42,19 @@ flowchart TB
   versionLength["<table width='420' height='74' style='height: 74px; margin: 0; border: 0; border-collapse: collapse; background: transparent;'><tr><td width='300' style='padding: 0; border: 0; background: transparent; text-align: left; vertical-align: middle;'><b>Version length</b><br/><code>u64</code>, little-endian</td><td width='120' style='padding: 0; border: 0; background: transparent; text-align: right; vertical-align: middle;'><code>8 bytes</code></td></tr></table>"]
   version["<table width='420' height='86' style='height: 86px; margin: 0; border: 0; border-collapse: collapse; background: transparent;'><tr><td width='300' style='padding: 0; border: 0; background: transparent; text-align: left; vertical-align: middle;'><b>Version</b><br/>UTF-8 semantic version string</td><td width='120' style='padding: 0; border: 0; background: transparent; text-align: right; vertical-align: middle;'><code>variable</code></td></tr></table>"]
   contentLength["<table width='420' height='74' style='height: 74px; margin: 0; border: 0; border-collapse: collapse; background: transparent;'><tr><td width='300' style='padding: 0; border: 0; background: transparent; text-align: left; vertical-align: middle;'><b>Content length</b><br/><code>u64</code>, little-endian</td><td width='120' style='padding: 0; border: 0; background: transparent; text-align: right; vertical-align: middle;'><code>8 bytes</code></td></tr></table>"]
-  content["<table width='420' height='112' style='height: 112px; margin: 0; border: 0; border-collapse: collapse; background: transparent;'><tr><td width='300' style='padding: 0; border: 0; background: transparent; text-align: left; vertical-align: middle;'><b>Content</b><br/>Brotli-compressed rkyv dictionary payload</td><td width='120' style='padding: 0; border: 0; background: transparent; text-align: right; vertical-align: middle;'><code>variable</code></td></tr></table>"]
+  content["<table width='420' height='112' style='height: 112px; margin: 0; border: 0; border-collapse: collapse; background: transparent;'><tr><td width='300' style='padding: 0; border: 0; background: transparent; text-align: left; vertical-align: middle;'><b>Content</b><br/>Brotli-compressed rkyv term graph</td><td width='120' style='padding: 0; border: 0; background: transparent; text-align: right; vertical-align: middle;'><code>variable</code></td></tr></table>"]
 
   signature ~~~ versionLength ~~~ version ~~~ contentLength ~~~ content
 ```
+
+The content stores a dictionary as a graph. Each term is a node and is stored once, in a sorted list that lookups search. A term has at most one
+entry, and each `see`, `lemma`, and `form` reference is a link to another term, stored as the distance to it. A term that is referred to but has no entry of its own is kept as a stub: a name
+that entries can link to, but that can't be looked up.
+
+:::caution
+Files compiled before the term graph format was introduced can't be read. Recompile them from their XML source, or use the version of ODict that
+created them to [dump them to XML](/cli/reference/) first.
+:::
 
 ## What's next?
 

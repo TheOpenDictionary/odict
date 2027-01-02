@@ -3,11 +3,22 @@ use std::ops::Deref;
 use crate::serializable;
 
 serializable! {
+  /// The name of another term.
+  ///
+  /// Compiled dictionaries store how far away that term is instead of its
+  /// name. Entries that are read from one get the name back.
   #[derive(Default)]
   pub struct EntryRef(
-      #[rkyv(with = crate::intern::Intern)]
+      #[rkyv(with = crate::archive::AsLink)]
       pub String
   );
+}
+
+impl ArchivedEntryRef {
+    /// How many terms after the entry that holds this link its target is.
+    pub fn distance(&self) -> i32 {
+        self.0.to_native()
+    }
 }
 
 impl EntryRef {
@@ -17,13 +28,6 @@ impl EntryRef {
 }
 
 impl Deref for EntryRef {
-    type Target = str;
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-
-impl Deref for ArchivedEntryRef {
     type Target = str;
     fn deref(&self) -> &Self::Target {
         &self.0

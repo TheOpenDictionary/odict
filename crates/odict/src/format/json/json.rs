@@ -8,12 +8,12 @@ use super::entry::EntryJSON;
 use super::token::TokenJSON;
 
 use crate::{
-    lookup::LookupResult,
-    schema::{ArchivedEntry, Dictionary, Entry},
+    query::lookup::LookupResult,
+    schema::{Dictionary, Entry},
 };
 
 #[cfg(feature = "tokenize-latin")]
-use crate::tokenize::Token;
+use crate::query::tokenize::Token;
 
 pub struct JSONSerializer {}
 
@@ -66,42 +66,21 @@ impl ToJSON for Vec<LookupResult<Entry>> {
     }
 }
 
-impl ToJSON for Vec<LookupResult<&ArchivedEntry>> {
+#[cfg(feature = "tokenize-latin")]
+impl ToJSON for Token<Entry> {
     fn to_json(self, pretty: bool) -> crate::Result<String> {
-        let json = self
-            .into_iter()
-            .map(|v| EntryJSON::try_from(v.entry))
-            .collect::<crate::Result<Vec<EntryJSON>>>()?;
-        stringify(&json, pretty)
-    }
-}
-
-impl ToJSON for Vec<&ArchivedEntry> {
-    fn to_json(self, pretty: bool) -> crate::Result<String> {
-        let json = self
-            .into_iter()
-            .map(EntryJSON::try_from)
-            .collect::<crate::Result<Vec<EntryJSON>>>()?;
-
+        let json = TokenJSON::from(self);
         stringify(&json, pretty)
     }
 }
 
 #[cfg(feature = "tokenize-latin")]
-impl ToJSON for Token<&ArchivedEntry> {
-    fn to_json(self, pretty: bool) -> crate::Result<String> {
-        let json = TokenJSON::try_from(self)?;
-        stringify(&json, pretty)
-    }
-}
-
-#[cfg(feature = "tokenize-latin")]
-impl ToJSON for Vec<Token<&ArchivedEntry>> {
+impl ToJSON for Vec<Token<Entry>> {
     fn to_json(self, pretty: bool) -> crate::Result<String> {
         let json = self
             .into_iter()
-            .map(TokenJSON::try_from)
-            .collect::<crate::Result<Vec<TokenJSON>>>()?;
+            .map(TokenJSON::from)
+            .collect::<Vec<TokenJSON>>();
 
         stringify(&json, pretty)
     }

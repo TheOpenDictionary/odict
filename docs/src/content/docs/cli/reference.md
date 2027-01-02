@@ -105,11 +105,12 @@ odict compile [OPTIONS] <INPUT>
 
 #### Options
 
-| Flag               | Description                                                 |
-| ------------------ | ----------------------------------------------------------- |
-| `-o <OUTPUT>`      | Output path of compiled dictionary                          |
-| `-q <QUALITY>`     | Brotli compression level (between 0 and 11) (default: `8`)  |
-| `-w <WINDOW_SIZE>` | Brotli large window size (between 0 and 22) (default: `22`) |
+| Flag               | Description                                                     |
+| ------------------ | --------------------------------------------------------------- |
+| `-o <OUTPUT>`      | Output path of compiled dictionary                              |
+| `-q <QUALITY>`     | Brotli compression level (between 0 and 11) (default: `8`)      |
+| `-w <WINDOW_SIZE>` | Brotli large window size (between 0 and 22) (default: `22`)     |
+| `--strict`         | Fail if a `see` or `lemma` names a term that has no entry       |
 
 ---
 
@@ -157,6 +158,29 @@ odict dump [OPTIONS] <INPUT>
 | ----------------------------------- | ---------------------------------------------------------------------------- |
 | `-f <FORMAT>`                       | Format in which to dump the dictionary. (default: `xml`)                     |
 | `-o <OUTPUT>`                       | Output path of the dump. Defaults to stdout.                                 |
+| `-r <RETRIES>, --retries <RETRIES>` | Number of times to retry loading the dictionary (remote-only) (default: `3`) |
+
+---
+
+### `graph`
+
+Prints the connected relationship graph for a dictionary term.
+
+```
+odict graph [OPTIONS] <DICTIONARY_PATH> <TERM>
+```
+
+#### Arguments
+
+| Argument          | Required | Description                                    |
+| ----------------- | -------- | ---------------------------------------------- |
+| `dictionary_path` | Yes      | Path to a compiled dictionary                  |
+| `term`            | Yes      | Term whose relationship tree should be printed |
+
+#### Options
+
+| Flag                                | Description                                                                  |
+| ----------------------------------- | ---------------------------------------------------------------------------- |
 | `-r <RETRIES>, --retries <RETRIES>` | Number of times to retry loading the dictionary (remote-only) (default: `3`) |
 
 ---
@@ -323,7 +347,7 @@ odict search [OPTIONS] <DICTIONARY> <QUERY>
 | Flag                                | Description                                                                  |
 | ----------------------------------- | ---------------------------------------------------------------------------- |
 | `-f <FORMAT>, --format <FORMAT>`    | Format in which to print the results (default: `json`)                       |
-| `--index`                           | Creates a new index if one doesn't already exist                             |
+| `--index`                           | Creates an index if there is none, or replaces one built from another version of the dictionary |
 | `-r <RETRIES>, --retries <RETRIES>` | Number of times to retry loading the dictionary (remote-only) (default: `3`) |
 
 ---

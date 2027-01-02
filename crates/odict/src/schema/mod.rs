@@ -1,3 +1,4 @@
+mod as_list;
 mod definition;
 mod dictionary;
 mod entry;
@@ -10,6 +11,7 @@ mod form_kind;
 mod group;
 mod id;
 mod media_url;
+pub mod merge;
 mod note;
 #[allow(non_camel_case_types)]
 mod pos;
@@ -18,6 +20,7 @@ mod pronunciation_kind;
 mod sense;
 mod serializable;
 mod translation;
+pub mod validate;
 
 pub use self::definition::*;
 pub use self::dictionary::*;
@@ -37,3 +40,5 @@ pub use self::pronunciation::*;
 pub use self::pronunciation_kind::*;
 pub use self::sense::*;
 pub use self::translation::*;
+
+pub use crate::archive::ArchivedDictionary;

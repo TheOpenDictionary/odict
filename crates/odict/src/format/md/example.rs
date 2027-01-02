@@ -9,11 +9,7 @@ pub fn write_example(
     example: &Example,
     entry: &Entry,
 ) -> crate::Result<()> {
-    let text = format!(
-        "{} {}",
-        "- ",
-        &underline_target(&example.value, &entry.term)
-    );
+    let text = format!("{} {}", "- ", underline_target(&example.value, &entry.term));
 
     lines.push(indent(&text, indent_width));
 

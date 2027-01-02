@@ -1,4 +1,4 @@
-use crate::schema::{ArchivedEntry, Entry};
+use crate::schema::Entry;
 
 use super::{entry::write_entry, utils::divider};
 
@@ -22,20 +22,5 @@ impl<T: AsRef<Entry>> ToMarkdown for Vec<T> {
         }
 
         Ok(buffer)
-    }
-}
-
-impl ToMarkdown for &ArchivedEntry {
-    fn to_markdown(self) -> crate::Result<String> {
-        write_entry(&self.deserialize()?)
-    }
-}
-
-impl ToMarkdown for Vec<&ArchivedEntry> {
-    fn to_markdown(self) -> crate::Result<String> {
-        self.iter()
-            .map(|entry| entry.deserialize().unwrap())
-            .collect::<Vec<Entry>>()
-            .to_markdown()
     }
 }

@@ -9,7 +9,7 @@ pub fn write_ety(
     entry: &Entry,
 ) -> crate::Result<()> {
     if let Some(desc) = &etymology.description {
-        lines.push(format!("\n{}", &desc));
+        lines.push(format!("\n{}", desc));
     }
 
     // Add pronunciations if present

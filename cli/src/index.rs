@@ -53,7 +53,7 @@ pub async fn index<'a>(ctx: &mut CLIContext<'a>, args: &IndexArgs) -> anyhow::Re
 
     let dict = file.contents()?;
 
-    let progress1 = ProgressBar::new(dict.entries.len() as u64).with_style(
+    let progress1 = ProgressBar::new(dict.entry_count() as u64).with_style(
         ProgressStyle::with_template("[{eta_precise}] {bar} {pos}/{len} entries indexed").unwrap(),
     );
 

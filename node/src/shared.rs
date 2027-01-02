@@ -53,38 +53,7 @@ pub fn perform_tokenization(
 
     let tokens = dict.tokenize(text, opts).map_err(cast_error)?;
 
-    // Convert tokens manually
-    let mut mapped_tokens = Vec::new();
-
-    for token in tokens {
-        let mut entries = Vec::new();
-
-        for result in &token.entries {
-            let entry: types::Entry = result.entry.deserialize().map_err(cast_error)?.into();
-
-            let directed_from = match result.directed_from {
-                Some(entry) => Some(entry.deserialize().map_err(cast_error)?.into()),
-                None => None,
-            };
-
-            entries.push(types::LookupResult {
-                entry,
-                directed_from,
-            });
-        }
-
-        mapped_tokens.push(types::Token {
-            lemma: token.lemma.clone(),
-            language: token.language.map(|s| s.code().to_string()),
-            script: token.script.name().to_string(),
-            kind: format!("{:?}", token.kind),
-            start: token.start as u16,
-            end: token.end as u16,
-            entries,
-        });
-    }
-
-    Ok(mapped_tokens)
+    Ok(tokens.into_iter().map(types::Token::from).collect())
 }
 
 pub fn perform_split(
@@ -105,12 +74,7 @@ pub fn perform_split(
 
     let results = dict.split(&queries, &opts).map_err(cast_error)?;
 
-    let mapped = results
-        .iter()
-        .map(|result| result.try_into())
-        .collect::<Result<Vec<types::LookupResult>>>()?;
-
-    Ok(mapped)
+    Ok(results.into_iter().map(types::LookupResult::from).collect())
 }
 
 pub fn perform_lookup(
@@ -137,10 +101,5 @@ pub fn perform_lookup(
         .lookup(&queries, odict::lookup::LookupOptions::from(opts))
         .map_err(cast_error)?;
 
-    let mapped = results
-        .iter()
-        .map(|result| result.try_into())
-        .collect::<Result<Vec<types::LookupResult>>>()?;
-
-    Ok(mapped)
+    Ok(results.into_iter().map(types::LookupResult::from).collect())
 }

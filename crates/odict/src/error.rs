@@ -40,7 +40,7 @@ pub enum Error {
 
     #[cfg(feature = "http")]
     #[error("Failed to download dictionary: {0} {1}")]
-    DownloadFailed(crate::download::NetworkError, String),
+    DownloadFailed(crate::remote::NetworkError, String),
 
     #[cfg(feature = "http")]
     #[error("Invalid remote dictionary name: {0}")]
@@ -54,6 +54,9 @@ pub enum Error {
 
     #[error("The input does not have a valid ODict file signature")]
     InvalidSignature,
+
+    #[error("{0}")]
+    DuplicateTerms(String),
 
     #[error("Redirect loop detected: {0}")]
     RedirectLoop(String),
@@ -78,6 +81,10 @@ pub enum Error {
     #[cfg(feature = "search")]
     #[error(transparent)]
     Index(#[from] tantivy::error::TantivyError),
+
+    #[cfg(feature = "search")]
+    #[error("The search index in {0} was built from another version of this dictionary. Build the index again with the overwrite option.")]
+    StaleIndex(String),
 
     #[error("Failed to parse ID: {0}")]
     InvalidID(String),

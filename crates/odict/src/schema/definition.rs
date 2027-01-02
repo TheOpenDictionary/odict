@@ -1,5 +1,3 @@
-use crate::intern::Intern;
-
 use crate::serializable;
 
 use super::{example::Example, note::Note};
@@ -8,12 +6,11 @@ serializable! {
   #[derive(Default)]
   pub struct Definition {
     #[serde(rename = "@id")]
-    #[rkyv(with = rkyv::with::Map<crate::intern::Intern>)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
 
     #[serde(rename = "@value")]
-    #[rkyv(with = Intern)]
+    #[rkyv(with = crate::archive::Intern)]
     pub value: String,
 
     #[serde(default, rename="example")]

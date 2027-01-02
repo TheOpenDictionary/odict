@@ -118,7 +118,7 @@ mod split_tests {
 
         assert_eq!(result.len(), 2);
         assert_eq!(result[0].entry.term, "run");
-        assert_eq!(result[0].directed_from.unwrap().term, "ran");
+        assert_eq!(result[0].directed_from.as_ref().unwrap().term, "ran");
         assert_eq!(result[1].entry.term, "dog");
     }
 

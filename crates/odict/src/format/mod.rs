@@ -3,6 +3,7 @@ pub mod html;
 pub mod json;
 #[cfg(feature = "markdown")]
 pub mod md;
+pub mod preview;
 #[cfg(feature = "sql")]
 pub mod sql;
 pub mod xml;

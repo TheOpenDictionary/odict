@@ -1,13 +1,10 @@
-use rkyv::{
-    deserialize,
-    with::{AsBox, MapNiche},
-};
+use rkyv::with::{AsBox, MapNiche};
 use std::{
     borrow::Borrow,
     hash::{Hash, Hasher},
 };
 
-use crate::{error::Error, intern::serialize_interned, schema::Etymology, serializable};
+use crate::{schema::Etymology, serializable};
 
 use super::{EntryRef, MediaURL};
 
@@ -43,11 +40,13 @@ serializable! {
   #[derive(Default)]
   #[serde(rename = "entry")]
   pub struct Entry {
+    // Not archived: a compiled dictionary keeps the term in its list of
+    // terms, and gives it back to an entry that is read from it.
     #[serde(rename = "@term")]
+    #[rkyv(with = rkyv::with::Skip)]
     pub term: String,
 
     #[serde(rename = "@see")]
-    #[rkyv(with = MapNiche<AsBox>)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub see_also: Option<EntryRef>,
 
@@ -82,30 +81,12 @@ impl Borrow<str> for Entry {
     }
 }
 
-impl Hash for ArchivedEntry {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        self.term.hash(state);
-    }
-}
-
-impl Borrow<str> for ArchivedEntry {
-    fn borrow(&self) -> &str {
-        self.term.as_str()
-    }
-}
-
 impl Entry {
-    pub fn serialize(&self) -> crate::Result<Vec<u8>> {
-        let bytes = serialize_interned::<_, rkyv::rancor::Error>(self)?;
-        Ok(bytes.to_vec())
-    }
-}
-
-impl ArchivedEntry {
-    pub fn deserialize(&self) -> crate::Result<Entry> {
-        let entry: Entry = deserialize::<Entry, rkyv::rancor::Error>(self)
-            .map_err(|e| Error::Deserialize(e.to_string()))?;
-
-        Ok(entry)
+    /// The term to continue with when following redirects.
+    pub(crate) fn redirect_target(&self) -> Option<&str> {
+        if !self.etymologies.is_empty() {
+            return None;
+        }
+        self.see_also.as_deref().filter(|term| !term.is_empty())
     }
 }

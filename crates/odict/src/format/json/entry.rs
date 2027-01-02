@@ -1,6 +1,6 @@
 use std::hash::Hasher;
 
-use crate::schema::{ArchivedEntry, Entry};
+use crate::schema::Entry;
 use structural_convert::StructuralConvert;
 
 use serde::Serialize;
@@ -26,11 +26,4 @@ impl std::hash::Hash for EntryJSON {
     fn hash<H: Hasher>(&self, state: &mut H) {
         self.term.hash(state)
     }
-}
-
-impl TryFrom<&ArchivedEntry> for EntryJSON {
-    fn try_from(entry: &ArchivedEntry) -> crate::Result<Self> {
-        Ok(entry.deserialize()?.into())
-    }
-    type Error = crate::Error;
 }

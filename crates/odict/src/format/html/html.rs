@@ -1,8 +1,4 @@
-use crate::{
-    format::md::ToMarkdown,
-    md::to_html,
-    schema::{ArchivedEntry, Entry},
-};
+use crate::{format::md::ToMarkdown, md::to_html, schema::Entry};
 
 pub trait ToHTML {
     fn to_html(self) -> crate::Result<String>;
@@ -24,20 +20,5 @@ impl<T: AsRef<Entry>> ToHTML for Vec<T> {
         }
 
         Ok(buffer)
-    }
-}
-
-impl ToHTML for &ArchivedEntry {
-    fn to_html(self) -> crate::Result<String> {
-        Ok(to_html(self.to_markdown()?.as_str()))
-    }
-}
-
-impl ToHTML for Vec<&ArchivedEntry> {
-    fn to_html(self) -> crate::Result<String> {
-        self.iter()
-            .map(|entry| entry.deserialize().unwrap())
-            .collect::<Vec<Entry>>()
-            .to_html()
     }
 }
