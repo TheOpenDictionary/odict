@@ -13,7 +13,7 @@ pub fn write_definition(
     entry: &Entry,
 ) -> Result<(), Error> {
     let numbering = (index + 1).to_string();
-    let text = &format!("{}. {}", numbering, &definition.value);
+    let text = &format!("{}. {}", numbering, definition.value);
 
     lines.push(indent(text, indent_width));
 

@@ -1,11 +1,13 @@
+use std::cmp::Ordering;
 use std::ops::Deref;
 
 use crate::schema::Dictionary;
 
 use super::blocks::{TermsBlock, TERMS_PER_BLOCK};
 use super::iter::TermsReader;
+use super::leb128::write_length;
 
-pub struct TermList<'a>(Vec<&'a str>);
+pub(in crate::archive) struct TermList<'a>(Vec<&'a str>);
 
 impl<'a> TermList<'a> {
     pub fn new(dictionary: &'a Dictionary) -> Self {
@@ -40,15 +42,15 @@ impl<'a> Deref for TermList<'a> {
     }
 }
 
-/// Every term of a dictionary, sorted. See the [module](self) for the layout.
+/// Every term of a dictionary, sorted. See the [module](super) for the layout.
 ///
 /// Fields are archived in this order, so reordering them or changing their
 /// types changes the file format. Renaming them doesn't.
 #[derive(Debug, Default, rkyv::Archive, rkyv::Serialize)]
 pub struct Terms {
-    pub(super) count: u32,
+    count: u32,
     /// The terms, one after another.
-    pub(super) text: String,
+    text: String,
     /// The length of each term in bytes, written by [`write_length`].
     pub(super) lengths: Vec<u8>,
     /// Where to start reading for every [`TERMS_PER_BLOCK`]th term.
@@ -58,7 +60,7 @@ pub struct Terms {
 impl Terms {
     /// Returns `None` if there are more terms, or more text, than the 32-bit
     /// counts and offsets can hold.
-    pub fn new(sorted: &TermList) -> Option<Self> {
+    pub(in crate::archive) fn new(sorted: &TermList) -> Option<Self> {
         let mut terms = Terms::default();
 
         for term in sorted.iter().copied() {
@@ -72,16 +74,8 @@ impl Terms {
                 });
             }
 
-            let mut length = term.len();
+            write_length(term.len(), &mut terms.lengths);
 
-            // Append a length as LEB128: seven bits per byte, lowest first, with the
-            // top bit set on every byte but the last. A length under 128 takes one byte.
-            while length >= 0x80 {
-                terms.lengths.push(length as u8 | 0x80);
-                length >>= 7;
-            }
-
-            terms.lengths.push(length as u8);
             terms.text.push_str(term);
             terms.count = terms.count.checked_add(1)?;
         }
@@ -114,6 +108,37 @@ impl ArchivedTerms {
         let term = self.read_from(block)?.nth(position % TERMS_PER_BLOCK)?;
 
         self.text.as_str().get(term)
+    }
+
+    /// The only block that can hold a term: the last one whose first term is
+    /// not after it. Returns `None` if the term comes before every term.
+    fn block_for(&self, term: &[u8]) -> Option<usize> {
+        let text = self.text.as_bytes();
+        let prefix = super::prefix::prefix_of(term);
+
+        // A binary search for the first block that starts after the term.
+        // Every block before `low` starts at or before the term, and every
+        // block from `high` on starts after it.
+        let (mut low, mut high) = (0, self.blocks.len());
+
+        while low < high {
+            let middle = low + (high - low) / 2;
+
+            let starts_at_or_before_term = match self.blocks.get(middle)?.prefix.cmp(&prefix) {
+                Ordering::Less => true,
+                Ordering::Greater => false,
+                // The prefixes can't tell, so compare the whole first term
+                Ordering::Equal => text.get(self.read_from(middle)?.next()?)? <= term,
+            };
+
+            if starts_at_or_before_term {
+                low = middle + 1;
+            } else {
+                high = middle;
+            }
+        }
+
+        low.checked_sub(1)
     }
 
     /// Where a term is, if it is one of the terms.

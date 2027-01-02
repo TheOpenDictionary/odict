@@ -23,8 +23,8 @@
 //!
 //! ## Basic Entry Resolution
 //!
-//! ```rust
-//! use odict::Dictionary;
+//! ```rust,no_run
+//! use odict::schema::Dictionary;
 //!
 //! let dict = Dictionary::from_path("dictionary.xml")?;
 //!
@@ -41,7 +41,7 @@
 //! A compiled dictionary finds the term with a binary search and returns an
 //! owned entry. See [`ArchivedDictionary::resolve`](crate::archive::ArchivedDictionary::resolve).
 //!
-//! ```rust
+//! ```rust,no_run
 //! use odict::OpenDictionary;
 //!
 //! let dict = OpenDictionary::from_path("dictionary.odict")?;
@@ -73,8 +73,8 @@ impl Dictionary {
     ///
     /// # Examples
     ///
-    /// ```rust
-    /// use odict::Dictionary;
+    /// ```rust,no_run
+    /// use odict::schema::Dictionary;
     ///
     /// let dict = Dictionary::from_path("dictionary.xml")?;
     ///

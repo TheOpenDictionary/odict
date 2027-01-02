@@ -35,9 +35,9 @@ use rkyv::util::AlignedVec;
 use crate::{
     archive::{
         self,
-        container::{self, CompressOptions, SIGNATURE, VERSION},
+        io::{self, SIGNATURE, VERSION},
         version::SemanticVersion,
-        ArchivedDictionary,
+        ArchivedDictionary, CompressOptions,
     },
     schema::Dictionary,
 };
@@ -116,18 +116,14 @@ impl OpenDictionary {
     /// Opens a compiled dictionary from the bytes of an `.odict` file.
     ///
     /// Fails if the bytes aren't an `.odict` file
-    /// ([`Error::InvalidSignature`](crate::Error::InvalidSignature)), if a
+    /// ([`Error::InvalidSignature`](crate::Error::InvalidSignature)), or if a
     /// version of the library that this one isn't compatible with wrote them
-    /// ([`Error::Incompatible`](crate::Error::Incompatible)), or if a release
-    /// from before the current layout did
-    /// ([`Error::UnsupportedLayout`](crate::Error::UnsupportedLayout)).
+    /// ([`Error::Incompatible`](crate::Error::Incompatible)).
     pub fn from_bytes<T>(data: T) -> crate::Result<OpenDictionary>
     where
         T: AsRef<[u8]>,
     {
-        let (version, content) = container::read(data.as_ref())?;
-
-        archive::check_header(&content)?;
+        let (version, content) = io::read(data.as_ref())?;
 
         Ok(Self {
             signature: String::from_utf8_lossy(SIGNATURE).to_string(),
@@ -281,7 +277,7 @@ impl OpenDictionary {
         &self,
         options: Options,
     ) -> crate::Result<Vec<u8>> {
-        container::write(&self.content, &options.as_ref().compress_options)
+        io::write(&self.content, &options.as_ref().compress_options)
     }
 
     /// Writes this dictionary to an `.odict` file, replacing any file that is

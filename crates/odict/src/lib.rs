@@ -7,7 +7,7 @@
 //!   opening and saving one.
 //! - [`query`]: lookups, splitting, tokenizing and search.
 //! - [`relationships`]: how terms are connected to each other.
-//! - [`format`]: writing entries as JSON, Markdown, HTML, SQL and XML.
+//! - [`mod@format`]: writing entries as JSON, Markdown, HTML, SQL and XML.
 //! - `remote`: downloading dictionaries (with the `http` feature).
 
 #[cfg(feature = "config")]

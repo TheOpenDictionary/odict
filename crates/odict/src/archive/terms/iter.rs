@@ -1,10 +1,10 @@
 use std::ops::Range;
 
-use crate::archive::terms::{blocks::BlockOffset, ArchivedTerms};
+use crate::archive::terms::{blocks::BlockOffset, leb128::read_length, ArchivedTerms};
 
 /// Reads terms one after another from some point in the list. Each item is
 /// where a term is in the text.
-pub struct TermsReader<'a> {
+pub(super) struct TermsReader<'a> {
     /// Where the next term starts in the text.
     text_offset: usize,
     /// The lengths of the next term and of every term after it.
@@ -12,7 +12,7 @@ pub struct TermsReader<'a> {
 }
 
 impl<'a> TermsReader<'a> {
-    pub fn new(text_offset: usize, lengths: &'a [u8]) -> Self {
+    pub(super) fn new(text_offset: usize, lengths: &'a [u8]) -> Self {
         Self {
             text_offset,
             lengths,
@@ -24,23 +24,7 @@ impl Iterator for TermsReader<'_> {
     type Item = Range<usize>;
 
     fn next(&mut self) -> Option<Range<usize>> {
-        let mut length = 0;
-        let mut shift = 0;
-        let mut rest = self.lengths;
-
-        // Reads one length and returns it with the bytes that follow it.
-        loop {
-            let (byte, after) = rest.split_first()?;
-
-            rest = after;
-            length |= usize::from(byte & 0x7f).checked_shl(shift)?;
-
-            if byte & 0x80 == 0 {
-                break;
-            }
-
-            shift += 7;
-        }
+        let (length, rest) = read_length(self.lengths)?;
 
         self.lengths = rest;
 

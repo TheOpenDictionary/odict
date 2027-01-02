@@ -15,8 +15,8 @@
 //!
 //! ## Extracting a Lexicon from a Dictionary
 //!
-//! ```rust
-//! use odict::Dictionary;
+//! ```rust,no_run
+//! use odict::schema::Dictionary;
 //!
 //! let dict = Dictionary::from_path("dictionary.xml")?;
 //! let terms = dict.lexicon();
@@ -30,7 +30,7 @@
 //!
 //! ## Working with Archived Dictionaries
 //!
-//! ```rust
+//! ```rust,no_run
 //! use odict::OpenDictionary;
 //!
 //! let dict = OpenDictionary::from_path("dictionary.odict")?;
@@ -50,8 +50,8 @@ impl Dictionary {
     ///
     /// # Examples
     ///
-    /// ```rust
-    /// use odict::Dictionary;
+    /// ```rust,no_run
+    /// use odict::schema::Dictionary;
     ///
     /// let dict = Dictionary::from_path("dictionary.xml")?;
     /// let lexicon = dict.lexicon();

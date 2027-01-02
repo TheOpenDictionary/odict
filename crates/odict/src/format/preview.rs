@@ -16,8 +16,8 @@
 //!
 //! ## Basic Preview Generation
 //!
-//! ```rust
-//! use odict::{Dictionary, PreviewOptions};
+//! ```rust,no_run
+//! use odict::{preview::PreviewOptions, schema::Dictionary};
 //!
 //! let dict = Dictionary::from_path("dictionary.xml")?;
 //! if let Some(entry) = dict.entries.iter().next() {
@@ -29,8 +29,8 @@
 //!
 //! ## Custom Delimiter
 //!
-//! ```rust
-//! use odict::{Dictionary, PreviewOptions};
+//! ```rust,no_run
+//! use odict::{preview::PreviewOptions, schema::Dictionary};
 //!
 //! let dict = Dictionary::from_path("dictionary.xml")?;
 //! if let Some(entry) = dict.entries.iter().next() {
@@ -75,7 +75,7 @@ impl PreviewOptions {
     /// # Examples
     ///
     /// ```rust
-    /// use odict::PreviewOptions;
+    /// use odict::preview::PreviewOptions;
     ///
     /// let options = PreviewOptions::default()
     ///     .delimiter(" | ".to_string());
@@ -115,8 +115,8 @@ macro_rules! preview {
             ///
             /// # Examples
             ///
-            /// ```rust
-            /// use odict::{Dictionary, PreviewOptions};
+            /// ```rust,no_run
+            /// use odict::{preview::PreviewOptions, schema::Dictionary};
             ///
             /// let dict = Dictionary::from_path("dictionary.xml")?;
             /// if let Some(entry) = dict.entries.iter().next() {

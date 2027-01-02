@@ -14,8 +14,8 @@
 //!
 //! ## Merging Two Dictionaries
 //!
-//! ```rust
-//! use odict::Dictionary;
+//! ```rust,no_run
+//! use odict::schema::Dictionary;
 //!
 //! let mut dict1 = Dictionary::from_path("dict1.xml")?;
 //! let dict2 = Dictionary::from_path("dict2.xml")?;
@@ -27,8 +27,8 @@
 //!
 //! ## Merging Multiple Dictionaries
 //!
-//! ```rust
-//! use odict::Dictionary;
+//! ```rust,no_run
+//! use odict::schema::Dictionary;
 //!
 //! let mut main_dict = Dictionary::from_path("main.xml")?;
 //! let dict2 = Dictionary::from_path("dict2.xml")?;
@@ -54,8 +54,8 @@ impl Dictionary {
     ///
     /// # Examples
     ///
-    /// ```rust
-    /// use odict::Dictionary;
+    /// ```rust,no_run
+    /// use odict::schema::Dictionary;
     ///
     /// let mut main_dict = Dictionary::from_path("main.xml")?;
     /// let dict2 = Dictionary::from_path("dict2.xml")?;
@@ -92,8 +92,8 @@ impl Dictionary {
     ///
     /// # Examples
     ///
-    /// ```rust
-    /// use odict::Dictionary;
+    /// ```rust,no_run
+    /// use odict::schema::Dictionary;
     ///
     /// let mut dict1 = Dictionary::from_path("dict1.xml")?;
     /// let dict2 = Dictionary::from_path("dict2.xml")?;

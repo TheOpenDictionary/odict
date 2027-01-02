@@ -10,7 +10,7 @@ serializable! {
     pub kind: Option<PronunciationKind>,
 
     #[serde(rename = "@value")]
-    #[rkyv(with = crate::archive::intern::Intern)]
+    #[rkyv(with = crate::archive::Intern)]
     pub value: String,
 
     #[serde(default, rename = "url")]

@@ -238,7 +238,6 @@ impl<'a> DictionaryDownloader<'a> {
                         Error::InvalidBuffer(_)
                             | Error::InvalidSignature
                             | Error::Incompatible(_, _)
-                            | Error::UnsupportedLayout
                             | Error::Deserialize(_)
                             | Error::Io(_)
                     );

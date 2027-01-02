@@ -49,9 +49,6 @@ pub enum Error {
     #[error("This file version ({0}) is not compatible with the current version of ODict ({1})")]
     Incompatible(String, String),
 
-    #[error("This file uses an archive layout that is no longer supported. Recompile it from its source with the current version of ODict")]
-    UnsupportedLayout,
-
     #[error("The input buffer is invalid or corrupted")]
     InvalidBuffer(#[from] rkyv::rancor::Error),
 

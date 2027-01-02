@@ -2568,10 +2568,10 @@ name = "odict"
 version = "3.3.0"
 dependencies = [
  "brotli 9.0.0",
- "byteorder",
  "charabia",
  "criterion",
  "dirs",
+ "fnv",
  "futures-util",
  "indexmap",
  "insta",

@@ -7,7 +7,7 @@
 
 use rkyv::api::deserialize_using;
 
-use super::{layout::ArchivedDictionary, links::invalid_link};
+use super::{dictionary::ArchivedDictionary, links::invalid_link};
 use crate::{
     schema::{ArchivedEntry, Dictionary, Entry, EntrySet},
     Error, Result,
@@ -28,7 +28,7 @@ use crate::{
 #[derive(Clone, Copy)]
 pub(crate) struct EntryHandle<'a> {
     pub(crate) term: &'a str,
-    pub(crate) dictionary: &'a ArchivedDictionary,
+    pub(super) dictionary: &'a ArchivedDictionary,
     /// Where the entry's term is among the dictionary's terms.
     pub(crate) position: usize,
     /// The entry as it is stored. Its links are distances: turn one into a

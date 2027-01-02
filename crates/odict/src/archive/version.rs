@@ -24,7 +24,7 @@
 //! ## Creating and Comparing Versions
 //!
 //! ```rust
-//! use odict::SemanticVersion;
+//! use odict::version::SemanticVersion;
 //!
 //! let v1 = SemanticVersion::new(1, 2, 3, None);
 //! let v2: SemanticVersion = "1.2.4".into();
@@ -38,7 +38,7 @@
 //! ## Working with Prerelease Versions
 //!
 //! ```rust
-//! use odict::SemanticVersion;
+//! use odict::version::SemanticVersion;
 //!
 //! let stable: SemanticVersion = "1.0.0".into();
 //! let prerelease: SemanticVersion = "1.0.0-alpha".into();
@@ -85,7 +85,7 @@ impl SemanticVersion {
     /// # Examples
     ///
     /// ```rust
-    /// use odict::SemanticVersion;
+    /// use odict::version::SemanticVersion;
     ///
     /// // Stable version
     /// let stable = SemanticVersion::new(1, 2, 3, None);
@@ -121,7 +121,7 @@ impl SemanticVersion {
     /// # Examples
     ///
     /// ```rust
-    /// use odict::SemanticVersion;
+    /// use odict::version::SemanticVersion;
     ///
     /// let v1_0_0: SemanticVersion = "1.0.0".into();
     /// let v1_2_3: SemanticVersion = "1.2.3".into();
@@ -148,7 +148,7 @@ impl SemanticVersion {
     /// # Examples
     ///
     /// ```rust
-    /// use odict::SemanticVersion;
+    /// use odict::version::SemanticVersion;
     ///
     /// let version: SemanticVersion = "1.2.3".into();
     /// let bytes = version.as_bytes();

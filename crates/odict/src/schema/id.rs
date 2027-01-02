@@ -1,4 +1,4 @@
-use std::ops::Deref;
+use std::{ops::Deref, str::FromStr};
 
 use rkyv::string::ArchivedString;
 use uuid::Uuid;
@@ -18,6 +18,14 @@ impl ID {
         Ok(ID(Uuid::parse_str(value)
             .map_err(|e| crate::Error::InvalidID(e.to_string()))?
             .to_string()))
+    }
+}
+
+impl FromStr for ID {
+    type Err = crate::Error;
+
+    fn from_str(s: &str) -> crate::Result<ID> {
+        ID::parse(s)
     }
 }
 

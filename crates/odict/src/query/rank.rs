@@ -21,8 +21,8 @@
 //!
 //! ## Finding Rank Range
 //!
-//! ```rust
-//! use odict::Dictionary;
+//! ```rust,no_run
+//! use odict::schema::Dictionary;
 //!
 //! let dict = Dictionary::from_path("dictionary.xml")?;
 //!
@@ -38,7 +38,7 @@
 //!
 //! ## Working with Archived Dictionaries
 //!
-//! ```rust
+//! ```rust,no_run
 //! use odict::OpenDictionary;
 //!
 //! let dict = OpenDictionary::from_path("dictionary.odict")?;

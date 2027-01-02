@@ -5,10 +5,11 @@
 //! blocks, distances and the rkyv plumbing behind them. The rest of the crate
 //! sees a term's position at most, as a number that identifies the term.
 //!
-//! - `container`: what is wrapped around the archive in a file: the
-//!   signature, the version and the compression.
+//! - `io`: what is wrapped around the archive in a file: the signature, the
+//!   version and the compressed content.
+//! - `compression`: compressing and decompressing that content.
 //! - `version`: the version a file was written by.
-//! - `layout`: the file's root struct, and writing and opening it.
+//! - `dictionary`: the file's root struct, and writing and opening it.
 //! - `terms`: the sorted term list and its blocks.
 //! - `links`: how an entry's term and its references are stored as
 //!   distances, and read back as names.
@@ -16,16 +17,17 @@
 //! - `fingerprint`: the hash that ties a search index to the dictionary it
 //!   was built from.
 //! - `intern`: storing a string that is repeated once.
+//! - `serializer`: the rkyv serializer that writes links and interned strings.
 //!
 //! # The words these modules use
 //!
 //! - **Term**: a headword, or a word that an entry refers to. Every term is
-//!   stored once, in `Compiled::terms`, sorted.
+//!   stored once, in `ArchivedDictionary::terms`, sorted.
 //! - **Position**: where a term is in that sorted list. Terms are found by
 //!   name with a binary search, and by position directly.
 //! - **Entry**: what the dictionary says about a term.
-//! - **Entry slot**: `Compiled::entries` has one slot per term, in the order
-//!   of the terms. A term and its entry share a position, so nothing has to
+//! - **Entry slot**: `ArchivedDictionary::entries` has one slot per term, in the
+//!   order of the terms. A term and its entry share a position, so nothing has to
 //!   record which entry belongs to which term.
 //! - **Stub**: a term that an entry refers to but that has no entry of its
 //!   own. Its slot is empty: it has a name, and nothing can be looked up. A
@@ -68,19 +70,20 @@
 //! Reading "sprint" back: its handle is at position 3, the stored distance
 //! of its `see` is -2, and the term at position 1 is "run".
 
-#[cfg(test)]
-mod compatibility;
-pub(crate) mod container;
+mod compression;
+mod dictionary;
 mod entries;
 pub(crate) mod fingerprint;
-pub(crate) mod intern;
-mod layout;
-pub(crate) mod links;
-pub(super) mod terms;
+mod intern;
+pub(crate) mod io;
+mod links;
+mod serializer;
+mod terms;
 pub mod version;
 
-pub use container::CompressOptions;
+pub use compression::CompressOptions;
+pub use dictionary::ArchivedDictionary;
+pub(crate) use dictionary::{access, serialize};
 pub(crate) use entries::{deserialize_archived, EntryHandle};
-pub(crate) use layout::{access, check_header, serialize};
-pub use layout::{ArchivedCompiled, ArchivedDictionary, Compiled, CompiledResolver};
-pub(crate) use links::invalid_link;
+pub(crate) use intern::Intern;
+pub(crate) use links::{invalid_link, AsLink};

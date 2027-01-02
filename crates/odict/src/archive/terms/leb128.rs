@@ -1,6 +1,6 @@
 /// Appends a length as LEB128: seven bits per byte, lowest first, with the
 /// top bit set on every byte but the last. A length under 128 takes one byte.
-pub fn write_length(mut length: usize, lengths: &mut Vec<u8>) {
+pub(super) fn write_length(mut length: usize, lengths: &mut Vec<u8>) {
     while length >= 0x80 {
         lengths.push(length as u8 | 0x80);
         length >>= 7;
@@ -10,7 +10,7 @@ pub fn write_length(mut length: usize, lengths: &mut Vec<u8>) {
 
 /// Reads one length that [`write_length`] wrote, and returns it with the
 /// bytes that follow it.
-pub fn read_length(lengths: &[u8]) -> Option<(usize, &[u8])> {
+pub(super) fn read_length(lengths: &[u8]) -> Option<(usize, &[u8])> {
     let mut length = 0;
     let mut shift = 0;
     let mut rest = lengths;

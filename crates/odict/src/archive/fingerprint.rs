@@ -5,24 +5,30 @@
 //! is how it can tell that its index is for another version of the
 //! dictionary.
 
+use std::{
+    hash::Hasher,
+    io::{self, Write},
+};
+
+use fnv::FnvHasher;
+
 use crate::{schema::Dictionary, Result};
 
-/// Hashes what is written to it with 64-bit FNV-1a.
+/// Lets `serde_json` write straight into a hasher, so the JSON is never held
+/// in memory.
 ///
 /// The hash is stored in compiled dictionaries and in search indexes, so it
-/// has to give the same answer in every release. The standard library's
-/// hasher doesn't promise that.
-struct Fnv1a(u64);
+/// has to give the same answer in every release. FNV-1a does; the standard
+/// library's hasher doesn't promise that.
+struct HashWriter(FnvHasher);
 
-impl std::io::Write for Fnv1a {
-    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        for byte in bytes {
-            self.0 = (self.0 ^ u64::from(*byte)).wrapping_mul(0x0000_0100_0000_01b3);
-        }
+impl Write for HashWriter {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.0.write(bytes);
         Ok(bytes.len())
     }
 
-    fn flush(&mut self) -> std::io::Result<()> {
+    fn flush(&mut self) -> io::Result<()> {
         Ok(())
     }
 }
@@ -33,7 +39,7 @@ impl std::io::Write for Fnv1a {
 /// as a 64-bit hash can tell. This reads the whole dictionary; a compiled
 /// one has the value stored in it.
 pub(crate) fn of(dictionary: &Dictionary) -> Result<u64> {
-    let mut hasher = Fnv1a(0xcbf2_9ce4_8422_2325);
-    serde_json::to_writer(&mut hasher, dictionary)?;
-    Ok(hasher.0)
+    let mut writer = HashWriter(FnvHasher::default());
+    serde_json::to_writer(&mut writer, dictionary)?;
+    Ok(writer.0.finish())
 }
